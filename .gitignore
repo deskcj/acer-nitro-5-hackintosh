@@ -1,0 +1,10 @@
+*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/configs/
+!/configs/*.plist
+!/docs/
+!/docs/*.md
+!/docs/*.json
+!/docs/*.txt

@@ -1,0 +1,30 @@
+{
+  "source_file": "InstallAssistant.pkg",
+  "source_bytes": 15653327810,
+  "source_sha256": "545eaf52ee93ba09f5a6be082736d8f92ee6cd65062fd7a471e1e4434125e4ad",
+  "source_md5": "da4508b42085df500ddc887fe39894f6",
+  "parts": [
+    {
+      "file": "InstallAssistant.pkg.part01",
+      "bytes": 4026531840,
+      "sha256": "56156c595a9ea615fffcb7b34de8be2159eeeee882d0901870c7a310d9352774"
+    },
+    {
+      "file": "InstallAssistant.pkg.part02",
+      "bytes": 4026531840,
+      "sha256": "9946dc10d2373cf9f171317228ff4c039672ff3fd013ad9eae98c3ca67c0b6e5"
+    },
+    {
+      "file": "InstallAssistant.pkg.part03",
+      "bytes": 4026531840,
+      "sha256": "91e246d4b07bc46cb8c4888c0de6efdff6190d54b85a2f95e5ff59b427ddd329"
+    },
+    {
+      "file": "InstallAssistant.pkg.part04",
+      "bytes": 3573732290,
+      "sha256": "c2f39484201472046f859208c9f67289260c330e59df3f9e8dbe6710ea5593c0"
+    }
+  ],
+  "verification": "All USB parts read back; concatenated SHA256 equals source SHA256",
+  "unplugged_source": "https://github.com/corpnewt/UnPlugged"
+}
