@@ -8,11 +8,11 @@
 
 **Configuration snapshots, hardware notes and reproducible recovery references.**
 
-<img src="assets/nitroaurora-dark-v2.png" alt="NitroAurora Dark v2 Windows and macOS boot picker on an Acer Nitro 5, illustration" width="850" />
+<img src="assets/nitroaurora-v3-on-acer.jpg" alt="NitroAurora v3 on an actual Acer Nitro 5: Windows and macOS selection, countdown and power controls" width="620" />
 
-*Illustration of our custom NitroAurora Dark v2 picker, verified visually on the laptop.*
+*NitroAurora v3 on the actual Acer Nitro 5. Both operating systems and last-OS selection verified.*
 
-[Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [Custom boot picker](docs/BOOT-PICKER.md) | [Credits](#credits--licensing)
+[Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [NitroAurora v3](docs/NITROAURORA-V3.md) | [Credits](#credits--licensing)
 
 </div>
 
@@ -28,36 +28,45 @@
 | OpenCore 1.0.8 | ✅ | Bootloader and recovery menu previously booted successfully |
 | macOS Sequoia | ✅ | Offline installation completed; desktop launched |
 | Windows 11 Pro | ✅ | Installed and activated |
-| Dual boot | ✅ | Windows/macOS picker confirmed; Acer F2 recovered with alternate OpenCore Launcher. Cold auto-start and macOS retest pending |
+| Dual boot | ✅ | Both Windows and macOS boot from NitroAurora. Automatic picker on normal restart confirmed; Windows Boot Manager retained as fallback |
 | CPU | ✅ | Intel Core i5-10300H @ 2.50 GHz; macOS booted and development apps ran |
-| Intel UHD / internal display | ✅ | 1920 × 1080 at 144 Hz; brightness adjustment verified |
+| Intel UHD / internal display | ✅ | 1920 × 1080; 144 Hz intermittently blanked with HDMI, 60 Hz restored the internal screen |
 | NVIDIA GeForce RTX 3050 Laptop GPU | ✅ | Metal 3 and external HDMI were demonstrated; NullMoth v3.4.1 kit remains experimental |
 | External HDMI display | ✅ | 1920 × 1080 at 75 Hz via RTX 3050 |
 | iOS / SwiftUI development | ✅ | SwiftUI app built, installed and launched on the recorded iOS 26.3.1 test target |
 | Android / Kotlin development | ✅ | Android 15 and Kotlin app launched |
 | Offline installer USB | ✅ | Recovery and full installer checksums verified |
 | Online installer | ❌ | Previous attempt failed with PKDownloadError 14; offline method succeeded |
-| Interface smoothness / lag | ⏳ | Lag was observed; switching to 60 Hz and disconnecting HDMI did not resolve it |
+| Interface smoothness / lag | ⏳ | Lag was previously observed; both displays now work at 60 Hz internal / 75 Hz external; long-term performance still under test |
 | Intel AX201 Wi-Fi | ⏳ | Driver match confirmed; repeat connectivity, stability and fallback tests |
 | Killer E2600 Ethernet | ⏳ | Driver match confirmed; repeat network test |
 | Bluetooth | ⏳ | Intel Bluetooth driver present; full test pending |
 | Audio / microphone | ⏳ | AppleALC configuration present; repeat audio tests |
 | USB / keyboard / touchpad / webcam | ⏳ | Hardware-specific tests pending; not guaranteed |
 | Sleep / wake / battery | ⏳ | Retest required |
-| NitroAurora Dark v2 boot picker theme | ✅ | Custom graphite macOS tile and hidden arrow artwork verified on the physical laptop |
+| NitroAurora v3 boot picker | ✅ | Minimal custom OpenCanopy UI, live 15-second timer, automatic last OS and normal restart verified |
 | Acer firmware setup (F2) | ✅ | Opened after removal of problematic auto-created OpenCore entry; also opened with the alternative launcher registered |
-| One-click Windows/macOS switching | ❌ | Not yet implemented; boot picker remains available |
+| Last OS / automatic selection | ✅ | Observed last macOS and Windows selection, and timeout boot on Acer |
+| Menu restart/shutdown controls | ⏳ | Both verified in QEMU/OVMF; physical control regression pending |
+| macOS boot animation | ⚠️ | Occasional transient duplicated Apple logo; desktop renders normally |
 
-*Last recorded hardware tests: 25 December 2026. Working means observed on this laptop, not guaranteed compatibility with every hardware revision or later driver build. Retest results will be published here.*
+*Last recorded hardware tests: 26 December 2026. Working means observed on this laptop, not guaranteed compatibility with every hardware revision or later driver build. Retest results will be published here.*
 
-## Custom boot picker: NitroAurora Dark v2
+## NitroAurora v3 — custom boot picker
 
-The project now includes a custom visual overlay for Acidanthera's OpenCanopy, plus a documented workaround for a firmware setup freeze on this Acer Nitro 5. The new launcher retains Windows Boot Manager and the standard fallback file; automatic creation of the old OpenCore entry is disabled. The UI is visually confirmed; repeat boot tests are still pending.
+A custom OpenCanopy modification built on OpenCore 1.0.8: minimal interface with OS tiles, countdown capsule, restart/shutdown controls, cancellation on keyboard navigation, and private UEFI last-OS state. The existing OpenCore bootloader remains responsible for booting operating systems.
 
-- [Download the five theme overlay assets](themes/NitroAurora-Dark-v2/)
-- [Installation, checksums and Acer F2 recovery notes](docs/BOOT-PICKER.md)
+- [Source patch, build notes and tests](nitroaurora/v3/)
+- [Updated theme artwork](themes/NitroAurora-v3/)
+- [Hardware verification, installation and rollback](docs/NITROAURORA-V3.md)
+- [Legacy Dark v2 and Acer F2 recovery notes](docs/BOOT-PICKER.md)
 
-OpenCore/OpenCanopy itself is developed by Acidanthera. This repository provides the custom overlay, configuration and documentation, not a custom implementation of the bootloader.
+<img src="assets/nitroaurora-v3-qemu.png" alt="NitroAurora v3 QEMU/OVMF test screenshot" width="760" />
+
+*Actual isolated QEMU test screenshot. The synthetic macOS test volume is labeled QEMU VVFAT in the emulator; the Acer shows macOS.*
+
+The repository supplies source changes and artwork, not a standalone bootloader or complete bootable EFI. Credit to Acidanthera and upstream contributors; the applicable BSD licence is preserved alongside our patch.
+
 
 ## Configuration files
 

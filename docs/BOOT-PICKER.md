@@ -1,5 +1,7 @@
 # NitroAurora Dark v2 — custom OpenCanopy theme and Acer UEFI recovery notes
 
+> **Updated:** The final [NitroAurora v3](NITROAURORA-V3.md) is now hardware-tested. This page preserves v2 artwork and the historical Acer recovery procedure.
+
 **Tested on:** Acer Nitro 5 AN515-55, Insyde firmware V2.09, OpenCore 1.0.8, 25 December 2026.
 
 ![Illustration of the NitroAurora Dark v2 boot picker](../assets/nitroaurora-dark-v2.png)
@@ -70,8 +72,8 @@ The tested alternative keeps the Microsoft loader and standard fallback boot fil
 | Dark v2 visual overlay | ✅ Observed on physical laptop; graphite tile and hidden arrow |
 | Both loaders and existing Windows files preserved | ✅ File hashes verified prior to reboot |
 | Matching ocvalidate | ✅ Passed |
-| Automatic boot after a full power cycle | ⏳ Repeat verification |
-| Fresh macOS boot through alternative entry | ⏳ Retest pending |
+| Normal automatic menu on restart | ✅ Confirmed with v3; cold power-cycle regression still pending |
+| Fresh macOS boot through alternative entry | ✅ Confirmed in subsequent v3 hardware tests |
 
 To roll back, boot Windows directly, restore your original backed-up EFI configuration or disable only the new launcher entry as appropriate. Keep your recovery USB available. Never reset firmware settings or flash BIOS just because the picker is not shown.
 

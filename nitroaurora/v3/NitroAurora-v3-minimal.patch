@@ -1,0 +1,465 @@
+diff --git a/Platform/OpenCanopy/NitroAuroraLastBoot.h b/Platform/OpenCanopy/NitroAuroraLastBoot.h
+new file mode 100644
+index 0000000..f71eacd
+--- /dev/null
++++ b/Platform/OpenCanopy/NitroAuroraLastBoot.h
+@@ -0,0 +1,153 @@
++/** NitroAurora automatic last OS selection, DeskCJ.
++  SPDX-License-Identifier: BSD-3-Clause
++  Targets OpenCorePkg 1.0.8 OpenCanopy only; never changes BootOrder.
++**/
++#ifndef NITRO_AURORA_LAST_BOOT_H
++#define NITRO_AURORA_LAST_BOOT_H
++
++#define NITRO_LAST_BOOT_NAME L"DeskCJLastBoot"
++#define NITRO_LAST_BOOT_ATTRIBUTES (EFI_VARIABLE_NON_VOLATILE | EFI_VARIABLE_BOOTSERVICE_ACCESS)
++#define NITRO_OS_NONE 0U
++#define NITRO_OS_WINDOWS 1U
++#define NITRO_OS_MACOS 2U
++
++STATIC EFI_GUID mNitroLastBootGuid = {
++  0x5b152431, 0xb64b, 0x49fb, { 0x9f, 0x46, 0x27, 0xa9, 0xbe, 0xa5, 0x14, 0xcd }
++};
++
++STATIC
++BOOLEAN
++NitroLastBootEnabled (
++  IN CONST OC_BOOT_CONTEXT *Context
++  )
++{
++  return Context != NULL && Context->PickerContext != NULL
++         && Context->PickerContext->PickerVariant != NULL
++         && AsciiStrCmp (Context->PickerContext->PickerVariant, "DeskCJ\\NitroAurora") == 0;
++}
++
++STATIC
++UINT8
++NitroLastBootType (
++  IN CONST OC_BOOT_ENTRY *Entry
++  )
++{
++  if (Entry == NULL || Entry->DevicePath == NULL || Entry->IsExternal
++      || Entry->IsGeneric || Entry->IsFolder || Entry->IsAppleInstaller
++      || Entry->IsCdrom || Entry->IsCustom || Entry->IsBootEntryProtocol) {
++    return NITRO_OS_NONE;
++  }
++  if (Entry->Type == OC_BOOT_WINDOWS) {
++    return NITRO_OS_WINDOWS;
++  }
++  if (Entry->Type == OC_BOOT_APPLE_OS) {
++    return NITRO_OS_MACOS;
++  }
++  return NITRO_OS_NONE;
++}
++
++STATIC
++OC_BOOT_ENTRY *
++NitroLastBootFind (
++  IN CONST OC_BOOT_CONTEXT *Context,
++  IN OC_BOOT_ENTRY **Entries,
++  IN UINT8 Os
++  )
++{
++  UINTN Index;
++  OC_BOOT_ENTRY *Match;
++  if (Context == NULL || Entries == NULL
++      || (Os != NITRO_OS_WINDOWS && Os != NITRO_OS_MACOS)) {
++    return NULL;
++  }
++  Match = NULL;
++  for (Index = 0; Index < Context->BootEntryCount; ++Index) {
++    if (NitroLastBootType (Entries[Index]) == Os) {
++      if (Match != NULL || Entries[Index]->EntryIndex != Index + 1) {
++        return NULL;
++      }
++      Match = Entries[Index];
++    }
++  }
++  return Match;
++}
++
++STATIC
++EFI_STATUS
++NitroLastBootRead (
++  OUT UINT8 *Os
++  )
++{
++  EFI_STATUS Status;
++  UINT32 Attributes;
++  UINTN Size;
++  *Os = NITRO_OS_NONE;
++  Size = sizeof (*Os);
++  Attributes = 0;
++  Status = gRT->GetVariable (
++                  NITRO_LAST_BOOT_NAME, &mNitroLastBootGuid,
++                  &Attributes, &Size, Os
++                  );
++  if (EFI_ERROR (Status)) {
++    *Os = NITRO_OS_NONE;
++    return Status;
++  }
++  if (Size != sizeof (*Os) || Attributes != NITRO_LAST_BOOT_ATTRIBUTES
++      || (*Os != NITRO_OS_WINDOWS && *Os != NITRO_OS_MACOS)) {
++    *Os = NITRO_OS_NONE;
++    return EFI_COMPROMISED_DATA;
++  }
++  return EFI_SUCCESS;
++}
++
++STATIC
++VOID
++NitroLastBootRestore (
++  IN OUT OC_BOOT_CONTEXT *Context,
++  IN OC_BOOT_ENTRY **Entries
++  )
++{
++  UINT8 Os;
++  OC_BOOT_ENTRY *Match;
++  if (!NitroLastBootEnabled (Context)
++      || EFI_ERROR (NitroLastBootRead (&Os))) {
++    return;
++  }
++  Match = NitroLastBootFind (Context, Entries, Os);
++  if (Match != NULL) {
++    Context->DefaultEntry = Match;
++  }
++}
++
++STATIC
++VOID
++NitroLastBootRemember (
++  IN OC_BOOT_CONTEXT *Context,
++  IN OC_BOOT_ENTRY **Entries,
++  IN OC_BOOT_ENTRY *Chosen
++  )
++{
++  UINT8 Os;
++  UINT8 Previous;
++  EFI_STATUS Status;
++  if (!NitroLastBootEnabled (Context)) {
++    return;
++  }
++  Os = NitroLastBootType (Chosen);
++  if (Os == NITRO_OS_NONE || NitroLastBootFind (Context, Entries, Os) != Chosen) {
++    return;
++  }
++  Status = NitroLastBootRead (&Previous);
++  if ((!EFI_ERROR (Status) && Previous == Os)
++      || (EFI_ERROR (Status) && Status != EFI_NOT_FOUND)) {
++    return;
++  }
++  // Only a private 1-byte preference is changed, never BootOrder/BootNext.
++  // Failure is non-fatal; the selected operating system still boots.
++  gRT->SetVariable (
++         NITRO_LAST_BOOT_NAME, &mNitroLastBootGuid,
++         NITRO_LAST_BOOT_ATTRIBUTES, sizeof (Os), &Os
++         );
++}
++
++#endif
+diff --git a/Platform/OpenCanopy/NitroAuroraTimer.h b/Platform/OpenCanopy/NitroAuroraTimer.h
+new file mode 100644
+index 0000000..fb5dd57
+--- /dev/null
++++ b/Platform/OpenCanopy/NitroAuroraTimer.h
+@@ -0,0 +1,21 @@
++/** NitroAurora visible countdown helpers. SPDX-License-Identifier: BSD-3-Clause */
++#ifndef NITRO_AURORA_TIMER_H
++#define NITRO_AURORA_TIMER_H
++STATIC
++UINT32
++NitroTimerSeconds (
++  IN UINT32 Timeout,
++  IN UINT64 ElapsedNanoseconds
++  )
++{
++  UINT64 ElapsedSeconds;
++  if (Timeout == 0) {
++    return 0;
++  }
++  ElapsedSeconds = DivU64x32 (ElapsedNanoseconds, 1000000000U);
++  if (ElapsedSeconds >= Timeout) {
++    return 0;
++  }
++  return Timeout - (UINT32)ElapsedSeconds;
++}
++#endif
+diff --git a/Platform/OpenCanopy/OcBootstrap.c b/Platform/OpenCanopy/OcBootstrap.c
+index e417c6a..f4ec6da 100644
+--- a/Platform/OpenCanopy/OcBootstrap.c
++++ b/Platform/OpenCanopy/OcBootstrap.c
+@@ -15,6 +15,7 @@
+ 
+ #include <Library/UefiLib.h>
+ #include <Library/BaseMemoryLib.h>
++#include <Library/BaseLib.h>
+ #include <Library/OcBootManagementLib.h>
+ #include <Library/OcConsoleLib.h>
+ #include <Library/OcDebugLogLib.h>
+@@ -29,6 +30,7 @@
+ #include "OpenCanopy.h"
+ #include "BmfLib.h"
+ #include "GuiApp.h"
++#include "NitroAuroraLastBoot.h"
+ 
+ //
+ // Add slight x offset of cursor by its position within its icon file,
+@@ -150,6 +152,8 @@ OcShowMenuByOc (
+     }
+   }
+ 
++  NitroLastBootRestore (BootContext, BootEntries);
++
+   BootPickerViewLateInitialize (
+     &mDrawContext,
+     &mGuiContext,
+@@ -190,6 +194,9 @@ OcShowMenuByOc (
+ 
+   GuiDrawLoop (&mDrawContext);
+   ASSERT (mGuiContext.BootEntry != NULL || mGuiContext.Refresh);
++  if (!mGuiContext.Refresh && mGuiContext.ReadyToBoot) {
++    NitroLastBootRemember (BootContext, BootEntries, mGuiContext.BootEntry);
++  }
+ 
+   //
+   // There are reasons to prefer not to perform this screen clear:
+diff --git a/Platform/OpenCanopy/OpenCanopy.c b/Platform/OpenCanopy/OpenCanopy.c
+index f4131f3..51f6ee2 100644
+--- a/Platform/OpenCanopy/OpenCanopy.c
++++ b/Platform/OpenCanopy/OpenCanopy.c
+@@ -29,6 +29,8 @@
+ #include "GuiApp.h"
+ #include "Views/BootPicker.h"
+ #include "Blending.h"
++#include "NitroAuroraTimer.h"
++#include "BmfLib.h"
+ 
+ typedef struct {
+   UINT32    X;
+@@ -746,6 +748,146 @@ InternalCpuDelayTsc (
+   return Tsc;
+ }
+ 
++
++// NitroAurora timer: use the same anti-aliased bitmap font as OpenCanopy,
++// with a subtle rounded translucent pill; no additional labels are displayed.
++STATIC UINT32 mNitroRemaining = 0;
++STATIC BOOLEAN mNitroTimerWasVisible = FALSE;
++STATIC UINT32 mNitroLabelSeconds = MAX_UINT32;
++STATIC GUI_IMAGE mNitroLabel = { 0 };
++
++STATIC
++VOID
++NitroTimerRelease (
++  VOID
++  )
++{
++  if (mNitroLabel.Buffer != NULL) {
++    FreePool (mNitroLabel.Buffer);
++    mNitroLabel.Buffer = NULL;
++  }
++  mNitroLabelSeconds = MAX_UINT32;
++}
++
++STATIC
++BOOLEAN
++NitroTimerBounds (
++  IN CONST GUI_DRAWING_CONTEXT *DrawContext,
++  OUT UINT32 *X, OUT UINT32 *Y, OUT UINT32 *W, OUT UINT32 *H
++  )
++{
++  UINT32 Scale;
++  Scale = DrawContext->Scale;
++  if (Scale == 0 || Scale > 2) {
++    return FALSE;
++  }
++  *W = 128U * Scale;
++  *H = 44U * Scale;
++  if (DrawContext->Screen.Width < *W || DrawContext->Screen.Height < *H * 4) {
++    return FALSE;
++  }
++  *X = (DrawContext->Screen.Width - *W) / 2;
++  *Y = DrawContext->Screen.Height * 67 / 100;
++  return *Y <= DrawContext->Screen.Height - *H;
++}
++
++STATIC
++EFI_GRAPHICS_OUTPUT_BLT_PIXEL
++NitroTimerMix (
++  IN CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL *A,
++  IN CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL *B
++  )
++{
++  EFI_GRAPHICS_OUTPUT_BLT_PIXEL P;
++  P.Blue = (UINT8)(((UINT32)A->Blue + B->Blue + 1U) / 2U);
++  P.Green = (UINT8)(((UINT32)A->Green + B->Green + 1U) / 2U);
++  P.Red = (UINT8)(((UINT32)A->Red + B->Red + 1U) / 2U);
++  P.Reserved = (UINT8)(((UINT32)A->Reserved + B->Reserved + 1U) / 2U);
++  return P;
++}
++
++STATIC
++VOID
++NitroTimerDraw (
++  IN OUT GUI_DRAWING_CONTEXT *DrawContext
++  )
++{
++  UINT32 X, Y, W, H, S, Seconds, Radius, Inner, Row, Col, Dx, Dy;
++  UINT32 LX, LY, LW, LH, SX, SY, SX2, SY2;
++  EFI_GRAPHICS_OUTPUT_BLT_PIXEL A, B, Pixel;
++  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Panel = { 0x30, 0x21, 0x11, 0x9A };
++  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Border = { 0xA5, 0x78, 0x43, 0xB0 };
++  CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL *Source;
++  CHAR16 Label[] = L"00:00";
++
++  if (mNitroRemaining == 0) {
++    NitroTimerRelease ();
++    return;
++  }
++  if (!NitroTimerBounds (DrawContext, &X, &Y, &W, &H)) {
++    return;
++  }
++
++  // Render a clean countdown using OpenCanopy's loaded glyphs (not block digits).
++  if (mNitroLabelSeconds != mNitroRemaining) {
++    NitroTimerRelease ();
++    Seconds = MIN (5999U, mNitroRemaining);
++    Label[0] = (CHAR16)(L'0' + (Seconds / 60U) / 10U);
++    Label[1] = (CHAR16)(L'0' + (Seconds / 60U) % 10U);
++    Label[3] = (CHAR16)(L'0' + (Seconds % 60U) / 10U);
++    Label[4] = (CHAR16)(L'0' + Seconds % 10U);
++    if (!GuiGetLabel (&mNitroLabel, &DrawContext->GuiContext->FontContext, Label, 5, FALSE)) {
++      return;
++    }
++    mNitroLabelSeconds = mNitroRemaining;
++  }
++
++  S = DrawContext->Scale;
++  Radius = H / 2;
++  Inner = Radius - S;
++  // A rounded, translucent capsule. Colors are premultiplied alpha for the stock blender.
++  for (Row = 0; Row < H; ++Row) {
++    Dy = Row < Radius ? Radius - Row - 1 : Row - Radius;
++    for (Col = 0; Col < W; ++Col) {
++      Dx = Col < Radius ? Radius - Col - 1 : (Col >= W - Radius ? Col - (W - Radius) : 0);
++      if (Dx * Dx + Dy * Dy < Radius * Radius) {
++        GuiBlendPixelSolid (
++          &mScreenBuffer[(Y + Row) * DrawContext->Screen.Width + X + Col],
++          Dx * Dx + Dy * Dy < Inner * Inner ? &Panel : &Border
++          );
++      }
++    }
++  }
++
++  // Double the stock label smoothly with bilinear interpolation.
++  LW = mNitroLabel.Width * 2U;
++  LH = mNitroLabel.Height * 2U;
++  if (LW <= W - 8U * S && LH <= H - 8U * S) {
++    LX = X + (W - LW) / 2;
++    LY = Y + (H - LH) / 2;
++    Source = mNitroLabel.Buffer;
++    for (Row = 0; Row < LH; ++Row) {
++      SY = Row / 2U;
++      SY2 = MIN (SY + 1U, mNitroLabel.Height - 1U);
++      for (Col = 0; Col < LW; ++Col) {
++        SX = Col / 2U;
++        SX2 = MIN (SX + 1U, mNitroLabel.Width - 1U);
++        A = Source[SY * mNitroLabel.Width + SX];
++        B = Source[SY2 * mNitroLabel.Width + SX];
++        if ((Col & 1U) != 0) {
++          A = NitroTimerMix (&A, &Source[SY * mNitroLabel.Width + SX2]);
++          B = NitroTimerMix (&B, &Source[SY2 * mNitroLabel.Width + SX2]);
++        }
++        Pixel = (Row & 1U) != 0 ? NitroTimerMix (&A, &B) : A;
++        GuiBlendPixelSolid (
++          &mScreenBuffer[(LY + Row) * DrawContext->Screen.Width + LX + Col],
++          &Pixel
++          );
++      }
++    }
++  }
++}
++
+ VOID
+ GuiFlushScreen (
+   IN OUT GUI_DRAWING_CONTEXT  *DrawContext
+@@ -756,11 +898,16 @@ GuiFlushScreen (
+ 
+   UINT64  EndTsc;
+   UINT64  DeltaTsc;
++  UINT32  TimerX, TimerY, TimerW, TimerH;
+ 
+   ASSERT (DrawContext != NULL);
+   ASSERT (DrawContext->Screen.OffsetX == 0);
+   ASSERT (DrawContext->Screen.OffsetY == 0);
+   ASSERT (DrawContext->Screen.Draw != NULL);
++  if ((mNitroRemaining > 0 || mNitroTimerWasVisible)
++      && NitroTimerBounds (DrawContext, &TimerX, &TimerY, &TimerW, &TimerH)) {
++    GuiRequestDraw (TimerX, TimerY, TimerW, TimerH);
++  }
+   for (Index = 0; Index < mNumValidDrawReqs; ++Index) {
+     DrawContext->Screen.Draw (
+                           &DrawContext->Screen,
+@@ -776,6 +923,9 @@ GuiFlushScreen (
+                           );
+   }
+ 
++  NitroTimerDraw (DrawContext);
++  mNitroTimerWasVisible = mNitroRemaining > 0;
++
+   EndTsc   = AsmReadTsc ();
+   DeltaTsc = EndTsc - mStartTsc;
+   if (DeltaTsc < mDeltaTscTarget) {
+@@ -1092,6 +1242,7 @@ GuiDrawLoop (
+   // Main drawing loop, time and derieve sub-frequencies as required.
+   //
+   LastTsc = LoopStartTsc = mStartTsc = AsmReadTsc ();
++  mNitroRemaining = 0;
+   do {
+     if (mPointerContext != NULL) {
+       //
+@@ -1249,6 +1400,14 @@ GuiDrawLoop (
+     //
+     // Flush the changes performed in this refresh iteration.
+     //
++    if (DrawContext->GuiContext->PickerContext->PickerVariant != NULL
++        && AsciiStrCmp (DrawContext->GuiContext->PickerContext->PickerVariant, "DeskCJ\\NitroAurora") == 0
++        && !DrawContext->GuiContext->PickerContext->PickerAudioAssist) {
++      mNitroRemaining = NitroTimerSeconds (DrawContext->TimeOutSeconds,
++                                          GetTimeInNanoSecond (AsmReadTsc () - LoopStartTsc));
++    } else {
++      mNitroRemaining = 0;
++    }
+     GuiFlushScreen (DrawContext);
+ 
+     NewLastTsc = AsmReadTsc ();
+@@ -1357,6 +1516,9 @@ GuiDrawLoop (
+ 
+     LastTsc = NewLastTsc;
+   } while (!DrawContext->ExitLoop (DrawContext, DrawContext->GuiContext));
++  mNitroRemaining = 0;
++  mNitroTimerWasVisible = FALSE;
++  NitroTimerRelease ();
+ }
+ 
+ VOID
+diff --git a/Platform/OpenCanopy/OpenCanopy.inf b/Platform/OpenCanopy/OpenCanopy.inf
+index 7159d22..9779dc2 100644
+--- a/Platform/OpenCanopy/OpenCanopy.inf
++++ b/Platform/OpenCanopy/OpenCanopy.inf
+@@ -40,6 +40,8 @@
+   Input/InputSimAbsPtr.c
+   Input/InputSimTextIn.c
+   OcBootstrap.c
++  NitroAuroraLastBoot.h
++  NitroAuroraTimer.h
+   Output/OutputStGop.c
+   Views/Common.c
+   Views/BootPicker.c
+@@ -80,5 +82,6 @@
+   ResetSystemLib
+   TimerLib
+   UefiBootServicesTableLib
++  UefiRuntimeServicesTableLib
+   UefiDriverEntryPoint
+   OcAppleEventLib
