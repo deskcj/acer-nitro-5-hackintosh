@@ -48,6 +48,8 @@ On the tested computer the existing, separately registered OpenCore Launcher was
 
 ## Installation guidance
 
+For the full setup from Windows/USB through macOS and NitroAurora, read the [step-by-step installation guide](../INSTALL.md#7-install-our-nitroaurora-v3-picker) or [Russian instructions](INSTALL-RU.md).
+
 1. Keep a complete, verified EFI backup and a known working fallback/recovery medium. This is an experimental modification; test on separate removable media first.
 2. Start from a working OpenCore 1.0.8 installation with a complete compatible theme/resources tree at `EFI/OC/Resources/Image/DeskCJ/NitroAurora`. The old v2 assets remain available; v3 supplies the updated background and power icons.
 3. Build the matching OpenCanopy driver using the patch. On a **backup copy**, overlay the v3 artwork and modified `EFI/OC/Drivers/OpenCanopy.efi`. Do not overwrite unrelated drivers, configuration, Microsoft loader or fallback EFI file. The old v2 Apple/Windows, Selected and transparent Selector artwork remains compatible.

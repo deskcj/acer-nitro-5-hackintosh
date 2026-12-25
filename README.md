@@ -12,11 +12,17 @@
 
 *NitroAurora v3 on the actual Acer Nitro 5. Both operating systems and last-OS selection verified.*
 
-[Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [NitroAurora v3](docs/NITROAURORA-V3.md) | [Credits](#credits--licensing)
+[Installation guide](INSTALL.md) | [Инструкция на русском](docs/INSTALL-RU.md) | [Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [NitroAurora v3](docs/NITROAURORA-V3.md) | [Credits](#credits--licensing)
 
 </div>
 
 > **Important:** This independent community reference is not an Apple-supported installation. Apple's macOS licence restricts installation and use to Apple-branded computers. Read the applicable licence before using any software. This project does not distribute macOS, Apple recovery images, Windows boot files, proprietary firmware, third-party executables or personal machine identifiers. It does not provide any warranty or promise of compatibility.
+
+## Installation
+
+**Start here:** [Step-by-step installation (English)](INSTALL.md) | [Пошаговая инструкция (русский)](docs/INSTALL-RU.md)
+
+Covers preparing the USB and EFI, safely allocating macOS space beside Windows, online/offline installation, the first boot and installing our NitroAurora v3 picker. Read the backup and hardware-specific warnings before starting.
 
 ## Hardware and compatibility status
 

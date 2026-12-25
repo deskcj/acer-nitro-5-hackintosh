@@ -1,5 +1,7 @@
 # Recovery checklist
 
+For a new setup, start with the [full installation guide](../INSTALL.md) or [Russian instructions](INSTALL-RU.md). This page is the shorter recovery reference.
+
 This documents the original drive layout and configuration backups. Review the applicable licensing and each upstream project's instructions. Apple restricts macOS use to Apple-branded hardware. No Apple software is included or mirrored here.
 
 ## 1. Inventory, backup, validate
