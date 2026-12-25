@@ -82,3 +82,34 @@ See [COMPONENTS.md](docs/COMPONENTS.md) for all remaining dependencies. Use thei
 Configuration work is based on the Acer Nitro 5 EFI project by **Wissem Ben**, under its BSD 3-Clause licence; the original copyright and terms are preserved in [LICENSE](LICENSE). OpenCore belongs to Acidanthera and its contributors; other components belong to their respective authors. Their respective software licences apply; credit does not imply affiliation or endorsement. See [Apple software licence agreements](https://www.apple.com/legal/sla/).
 
 Independent, non-commercial documentation; not affiliated with Apple, Acer, NVIDIA or NullMoth.
+
+
+---
+
+## ❤️ Support the project
+
+This is independent work on a real Acer Nitro 5: preparing and documenting OpenCore configurations, testing hardware compatibility, investigating graphics and performance issues, and preserving recovery references for future experiments.
+
+If you find this project useful, you can support the time spent on testing and documentation. Donations are entirely voluntary and do not purchase software, support, or any guaranteed result or delivery date.
+
+[![Support via DonationAlerts](https://img.shields.io/badge/Support-DonationAlerts-orange?style=for-the-badge)](https://www.donationalerts.com/r/deskcj)
+
+You can also help **without donating**: star the repository, share your experience, and report reproducible results with your laptop model, macOS build, OpenCore version, graphics configuration and the feature tested. Please remove serial numbers, UUIDs and other personal data before posting any logs.
+
+## Contact me
+
+[![Telegram](https://img.shields.io/badge/Contact-Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/deskcj) [![Send an email](https://img.shields.io/badge/Contact-Email-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:deskcj@gmail.com)
+
+## Disclaimer
+
+This is an independent community project, **not affiliated with or endorsed by Apple, Acer, Intel, NVIDIA, Acidanthera or NullMoth**. Product and company names identify the hardware and technologies discussed; their respective owners retain their rights.
+
+The configurations and notes are provided **as is**, without a warranty or promise of compatibility, stability, performance or support. Experimental boot and graphics configurations can cause boot failures, crashes or data loss. Back up your system and maintain a tested recovery method before making changes.
+
+Apple's macOS licence restricts installation and use to Apple-branded computers. No Apple installer, recovery image, proprietary firmware, or third-party driver binaries are distributed by this repository. External software remains subject to its own licensing and terms; nothing here grants additional rights to use or redistribute it.
+
+<div align="center">
+
+**Thank you for supporting independent research and responsible testing.**
+
+</div>
