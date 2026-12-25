@@ -43,7 +43,7 @@ For a historical downloaded package, PowerShell can compare the SHA-256:
 - Use the exact source for each OpenCore driver and kext in [COMPONENTS.md](COMPONENTS.md). No binary payloads are redistributed here.
 - Compare the current system version with the driver's compatibility list. Do not assume the newest version is compatible.
 - Verify built-in display, audio output and microphone, Wi-Fi, Bluetooth, Ethernet, USB, keyboard, touchpad, sleep and external displays individually.
-- The RTX 3050 driver is experimental. The original boot configuration has a dGPU-disabled SSDT; treat the RTX kit as a separate experiment, not part of the baseline. Use the original release's instructions and rollback procedure; keep a known-good configuration.
+- The RTX 3050 driver is experimental, although Metal 3 and the external 1920 × 1080 / 75 Hz HDMI display were demonstrated on this laptop. The original boot configuration has a dGPU-disabled SSDT; treat the RTX kit as a separate experiment, not part of the baseline. Use the original release's instructions and rollback procedure; keep a known-good configuration.
 - Do not overwrite the Windows EFI boot directory or remove the Windows boot entry.
 
 ## 5. Private recovery backup

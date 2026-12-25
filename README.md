@@ -8,26 +8,42 @@
 
 **Configuration snapshots, hardware notes and reproducible recovery references.**
 
-[Hardware](#hardware) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [Credits](#credits--licensing)
+[Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [Credits](#credits--licensing)
 
 </div>
 
 > **Important:** This independent community reference is not an Apple-supported installation. Apple's macOS licence restricts installation and use to Apple-branded computers. Read the applicable licence before using any software. This project does not distribute macOS, Apple recovery images, Windows boot files, proprietary firmware, third-party executables or personal machine identifiers. It does not provide any warranty or promise of compatibility.
 
-## Hardware
+## Hardware and compatibility status
 
-| Component | Configuration / status |
-|---|---|
-| Laptop | Acer Nitro 5 AN515-55 (verified in Windows); base EFI targets AN515-55-51QY |
-| Bootloader | OpenCore 1.0.8 |
-| CPU / iGPU | Intel Core i5-10300H @ 2.50 GHz / Intel UHD Graphics |
-| OS | macOS Sequoia configuration; desktop and Android development tooling previously launched |
-| Dual boot | Windows 11 Pro + macOS; preserve Windows EFI independently |
-| Audio | AppleALC configuration; retest speakers and microphone |
-| Network | RealtekRTL8111 / ForbiddenItlwm; optional itlwm + HeliPort |
-| NVIDIA GeForce RTX 3050 Laptop GPU | Experimental NullMoth v3.4.1; acceleration and external HDMI are NOT confirmed |
-| Sleep, camera, ports | Hardware-specific; not all features verified |
-| NitroAurora boot picker theme | Configured locally; visual boot verification pending, not included in this public snapshot |
+**Legend:** ✅ confirmed working · ⏳ pending/retest/in progress · ❌ known issue or not implemented
+
+| Component | Status | Notes |
+|---|:---:|---|
+| Laptop | ✅ | Acer Nitro 5 AN515-55 (verified in Windows); base EFI targets AN515-55-51QY |
+| OpenCore 1.0.8 | ✅ | Bootloader and recovery menu previously booted successfully |
+| macOS Sequoia | ✅ | Offline installation completed; desktop launched |
+| Windows 11 Pro | ✅ | Installed and activated |
+| Dual boot | ✅ | Windows/macOS picker previously confirmed; latest boot-order change still needs a reboot test |
+| CPU | ✅ | Intel Core i5-10300H @ 2.50 GHz; macOS booted and development apps ran |
+| Intel UHD / internal display | ✅ | 1920 × 1080 at 144 Hz; brightness adjustment verified |
+| NVIDIA GeForce RTX 3050 Laptop GPU | ✅ | Metal 3 and external HDMI were demonstrated; NullMoth v3.4.1 kit remains experimental |
+| External HDMI display | ✅ | 1920 × 1080 at 75 Hz via RTX 3050 |
+| iOS / SwiftUI development | ✅ | SwiftUI app built, installed and launched on the recorded iOS 26.3.1 test target |
+| Android / Kotlin development | ✅ | Android 15 and Kotlin app launched |
+| Offline installer USB | ✅ | Recovery and full installer checksums verified |
+| Online installer | ❌ | Previous attempt failed with PKDownloadError 14; offline method succeeded |
+| Interface smoothness / lag | ⏳ | Lag was observed; switching to 60 Hz and disconnecting HDMI did not resolve it |
+| Intel AX201 Wi-Fi | ⏳ | Driver match confirmed; repeat connectivity, stability and fallback tests |
+| Killer E2600 Ethernet | ⏳ | Driver match confirmed; repeat network test |
+| Bluetooth | ⏳ | Intel Bluetooth driver present; full test pending |
+| Audio / microphone | ⏳ | AppleALC configuration present; repeat audio tests |
+| USB / keyboard / touchpad / webcam | ⏳ | Hardware-specific tests pending; not guaranteed |
+| Sleep / wake / battery | ⏳ | Retest required |
+| NitroAurora boot picker theme | ⏳ | Installed and validated with ocvalidate; visual verification after reboot pending |
+| One-click Windows/macOS switching | ❌ | Not yet implemented; boot picker remains available |
+
+*Last recorded hardware tests: 25 December 2026. Working means observed on this laptop, not guaranteed compatibility with every hardware revision or later driver build. Retest results will be published here.*
 
 ## Configuration files
 

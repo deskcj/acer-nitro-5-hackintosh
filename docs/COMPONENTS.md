@@ -30,4 +30,4 @@ The two EFI snapshots are not identical. See the config's enabled entries and [E
 
 ## RTX package fingerprints
 
-The locally archived nullmoth-nvidia-3.4.1.tar.gz hash matches the original vendor checksum listing. The Mac app DMG is separately hashed in driver-sha256.txt. No GPU binaries are included. Hardware acceleration and HDMI support on this laptop remain unverified. Please consult the original developer's release notes and licence.
+The locally archived nullmoth-nvidia-3.4.1.tar.gz hash matches the original vendor checksum listing. The Mac app DMG is separately hashed in driver-sha256.txt. No GPU binaries are included. Metal 3 and HDMI at 1920 × 1080, 75 Hz were observed on this laptop on 25 December 2026. The driver is experimental; sustained stability and additional hardware configurations remain unverified. Please consult the original developer's release notes and licence.
