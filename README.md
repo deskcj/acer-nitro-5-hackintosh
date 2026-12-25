@@ -8,7 +8,11 @@
 
 **Configuration snapshots, hardware notes and reproducible recovery references.**
 
-[Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [Credits](#credits--licensing)
+<img src="assets/nitroaurora-dark-v2.png" alt="NitroAurora Dark v2 Windows and macOS boot picker on an Acer Nitro 5, illustration" width="850" />
+
+*Illustration of our custom NitroAurora Dark v2 picker, verified visually on the laptop.*
+
+[Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [Custom boot picker](docs/BOOT-PICKER.md) | [Credits](#credits--licensing)
 
 </div>
 
@@ -24,7 +28,7 @@
 | OpenCore 1.0.8 | ✅ | Bootloader and recovery menu previously booted successfully |
 | macOS Sequoia | ✅ | Offline installation completed; desktop launched |
 | Windows 11 Pro | ✅ | Installed and activated |
-| Dual boot | ✅ | Windows/macOS picker previously confirmed; latest boot-order change still needs a reboot test |
+| Dual boot | ✅ | Windows/macOS picker confirmed; Acer F2 recovered with alternate OpenCore Launcher. Cold auto-start and macOS retest pending |
 | CPU | ✅ | Intel Core i5-10300H @ 2.50 GHz; macOS booted and development apps ran |
 | Intel UHD / internal display | ✅ | 1920 × 1080 at 144 Hz; brightness adjustment verified |
 | NVIDIA GeForce RTX 3050 Laptop GPU | ✅ | Metal 3 and external HDMI were demonstrated; NullMoth v3.4.1 kit remains experimental |
@@ -40,10 +44,20 @@
 | Audio / microphone | ⏳ | AppleALC configuration present; repeat audio tests |
 | USB / keyboard / touchpad / webcam | ⏳ | Hardware-specific tests pending; not guaranteed |
 | Sleep / wake / battery | ⏳ | Retest required |
-| NitroAurora boot picker theme | ⏳ | Installed and validated with ocvalidate; visual verification after reboot pending |
+| NitroAurora Dark v2 boot picker theme | ✅ | Custom graphite macOS tile and hidden arrow artwork verified on the physical laptop |
+| Acer firmware setup (F2) | ✅ | Opened after removal of problematic auto-created OpenCore entry; also opened with the alternative launcher registered |
 | One-click Windows/macOS switching | ❌ | Not yet implemented; boot picker remains available |
 
 *Last recorded hardware tests: 25 December 2026. Working means observed on this laptop, not guaranteed compatibility with every hardware revision or later driver build. Retest results will be published here.*
+
+## Custom boot picker: NitroAurora Dark v2
+
+The project now includes a custom visual overlay for Acidanthera's OpenCanopy, plus a documented workaround for a firmware setup freeze on this Acer Nitro 5. The new launcher retains Windows Boot Manager and the standard fallback file; automatic creation of the old OpenCore entry is disabled. The UI is visually confirmed; repeat boot tests are still pending.
+
+- [Download the five theme overlay assets](themes/NitroAurora-Dark-v2/)
+- [Installation, checksums and Acer F2 recovery notes](docs/BOOT-PICKER.md)
+
+OpenCore/OpenCanopy itself is developed by Acidanthera. This repository provides the custom overlay, configuration and documentation, not a custom implementation of the bootloader.
 
 ## Configuration files
 
