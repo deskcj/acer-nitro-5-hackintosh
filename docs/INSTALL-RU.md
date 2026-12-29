@@ -129,7 +129,9 @@ py macrecovery.py -b Mac-7BA5B2D9E42DDD94 -m 00000000000000000 download
 - На нашем Acer прямой OpenCore firmware entry ранее приводил к зависанию экрана F2. Используйте описанный [обходной вариант OpenCore Launcher](BOOT-PICKER.md#alternative-launch-path), сохраняющий оригинальный Windows Boot Manager. На новых установках исходный BOOTx64.efi из OpenCore 1.0.8 копируется под отдельным именем OpenCoreLauncher.efi. Регистрация UEFI-записи — продвинутый шаг: проверяйте правильный диск и путь, не копируйте чужие GUID.
 - Сначала оставьте Windows Boot Manager первым. Проверьте запуск OpenCore через F12 и обе ОС. Только после этого ставьте OpenCore Launcher первым в Boot Priority. Если что-то не работает, выбирайте Windows Boot Manager через F12 или проверенную резервную флешку.
 
-## 7. Установка NitroAurora v3 (наше меню)
+## 7. Установка NitroAurora v4 (наше меню)
+
+**Новая версия:** [NitroAurora v4 Sapphire Bloom](NITROAURORA-V4.md) и [ZIP с восемью файлами](../nitroaurora/v4/NitroAurora-v4-SapphireBloom.zip). Для v4 следуйте новой инструкции с резервным EFI и тестом на USB. Ниже сохранены исторические шаги для предыдущей версии v3.
 
 > NitroAurora — модификация OpenCanopy, не отдельная ОС и не полноценный EFI. Нужен уже работающий OpenCore 1.0.8.
 

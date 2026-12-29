@@ -1,0 +1,923 @@
+diff --git a/Platform/OpenCanopy/NitroAuroraClick.h b/Platform/OpenCanopy/NitroAuroraClick.h
+new file mode 100644
+index 0000000..77888f0
+--- /dev/null
++++ b/Platform/OpenCanopy/NitroAuroraClick.h
+@@ -0,0 +1,60 @@
++/** NitroAurora v4 normal-volume pointer activation. SPDX-License-Identifier: BSD-3-Clause */
++#ifndef NITRO_AURORA_CLICK_H
++#define NITRO_AURORA_CLICK_H
++
++STATIC
++BOOLEAN
++NitroSingleClickEnabled (
++  IN CONST OC_PICKER_CONTEXT *Context,
++  IN CONST OC_BOOT_ENTRY     *Entry
++  )
++{
++  // Restrict the behavior to this theme and normal, internal, managed OSes.
++  // Recovery, tools, installers, external disks and audio-assisted UI retain
++  // the upstream interaction semantics.
++  return Context != NULL
++      && Context->PickerVariant != NULL
++      && AsciiStrCmp (Context->PickerVariant, "DeskCJ\\NitroAurora") == 0
++      && !Context->PickerAudioAssist
++      && Entry != NULL && Entry->DevicePath != NULL
++      && !Entry->IsExternal && !Entry->IsGeneric && !Entry->IsFolder
++      && !Entry->IsAppleInstaller && !Entry->IsCdrom
++      && !Entry->IsCustom && !Entry->IsBootEntryProtocol
++      && (Entry->Type == OC_BOOT_WINDOWS || Entry->Type == OC_BOOT_APPLE_OS);
++}
++
++STATIC
++BOOLEAN
++NitroClickTransition (
++  IN BOOLEAN           Enabled,
++  IN BOOLEAN           IsHit,
++  IN BOOLEAN           SyntheticDown,
++  IN UINT8             EventType,
++  IN CONST VOID        *Entry,
++  IN OUT CONST VOID    **ArmedEntry
++  )
++{
++  BOOLEAN Boot;
++
++  if (!Enabled) {
++    return FALSE;
++  }
++
++  if (EventType == GuiPointerPrimaryDown) {
++    if (!SyntheticDown) {
++      *ArmedEntry = IsHit ? Entry : NULL;
++    } else if (!IsHit && *ArmedEntry == Entry) {
++      // A drag outside the icon cancels the click, even if it returns.
++      *ArmedEntry = NULL;
++    }
++  } else if (EventType == GuiPointerPrimaryUp) {
++    Boot = IsHit && Entry != NULL && *ArmedEntry == Entry;
++    *ArmedEntry = NULL;
++    return Boot;
++  }
++
++  // Never start a normal OS on the double-click event itself: AppleEvent
++  // may queue it before the actual pointer-up.
++  return FALSE;
++}
++#endif
+diff --git a/Platform/OpenCanopy/NitroAuroraTimer.h b/Platform/OpenCanopy/NitroAuroraTimer.h
+index fb5dd57..93bd15d 100644
+--- a/Platform/OpenCanopy/NitroAuroraTimer.h
++++ b/Platform/OpenCanopy/NitroAuroraTimer.h
+@@ -18,4 +18,112 @@ NitroTimerSeconds (
+   }
+   return Timeout - (UINT32)ElapsedSeconds;
+ }
++
++
++// 128 clockwise angular steps, while avoiding floating point and overflow.
++// 1 second (1,000,000,000 ns) is exactly divisible by 128.
++#define NITRO_RING_STEPS 128U
++STATIC
++UINT32
++NitroTimerRingSteps (
++  IN UINT32 Timeout,
++  IN UINT64 ElapsedNanoseconds
++  )
++{
++  UINT64 TotalNs;
++  UINT64 StepNs;
++  UINT64 RemainingNs;
++  if (Timeout == 0) {
++    return 0;
++  }
++  TotalNs = MultU64x32 (Timeout, 1000000000U);
++  if (ElapsedNanoseconds >= TotalNs) {
++    return 0;
++  }
++  StepNs = MultU64x32 (Timeout, 7812500U);
++  RemainingNs = TotalNs - ElapsedNanoseconds;
++  // Ceil division, without adding StepNs to a near-maximum value.
++  return (UINT32)DivU64x64Remainder (RemainingNs - 1, StepNs, NULL) + 1;
++}
++
++// Rounded sin(0..90 degrees) * 1024, at 1/128-turn resolution.
++// Derive the endpoint in any quadrant by swapping and signing these values.
++STATIC CONST INT32 mNitroRingSin[33] = {
++  0, 50, 100, 150, 200, 249, 297, 345, 392, 438, 483, 526, 569, 610, 650, 688, 724, 759, 792, 822, 851, 878, 903, 926, 946, 964, 980, 993, 1004, 1013, 1019, 1023, 1024
++};
++
++STATIC
++VOID
++NitroRingEnd (
++  IN UINT32 Steps,
++  OUT INT32 *EndU,
++  OUT INT32 *EndV
++  )
++{
++  UINT32 Quadrant;
++  UINT32 Offset;
++  INT32 Sin;
++  INT32 Cos;
++  Steps %= NITRO_RING_STEPS;
++  Quadrant = Steps / 32;
++  Offset = Steps % 32;
++  Sin = mNitroRingSin[Offset];
++  Cos = mNitroRingSin[32 - Offset];
++  switch (Quadrant) {
++    case 0: *EndU = Cos;  *EndV = Sin;  break;
++    case 1: *EndU = -Sin; *EndV = Cos;  break;
++    case 2: *EndU = -Cos; *EndV = -Sin; break;
++    default: *EndU = Sin; *EndV = -Cos; break;
++  }
++}
++
++STATIC
++BOOLEAN
++NitroRingPixelActive (
++  IN UINT32 Steps,
++  IN INT32 U,
++  IN INT32 V,
++  IN INT32 EndU,
++  IN INT32 EndV
++  )
++{
++  BOOLEAN FirstHalf;
++  if (Steps == 0) {
++    return FALSE;
++  }
++  if (Steps >= NITRO_RING_STEPS) {
++    return TRUE;
++  }
++  // Polar angle comparisons via half-plane and cross product.  U points up,
++  // V points right, so the arc begins at the top and progresses clockwise.
++  FirstHalf = (V > 0 || (V == 0 && U >= 0));
++  if (Steps < NITRO_RING_STEPS / 2) {
++    return FirstHalf && EndU * V - EndV * U <= 0;
++  }
++  return FirstHalf || EndU * V - EndV * U <= 0;
++}
++
++STATIC
++UINTN
++NitroTimerFormat (
++  IN UINT32 Seconds,
++  OUT CHAR16 Label[13]
++  )
++{
++  CHAR16 Reversed[10];
++  UINTN Digits;
++  UINTN Index;
++  Digits = 0;
++  do {
++    Reversed[Digits++] = (CHAR16)(L'0' + Seconds % 10);
++    Seconds /= 10;
++  } while (Seconds > 0);
++  for (Index = 0; Index < Digits; ++Index) {
++    Label[Index] = Reversed[Digits - 1 - Index];
++  }
++  Label[Digits] = L' ';
++  Label[Digits + 1] = L's';
++  Label[Digits + 2] = 0;
++  return Digits + 2;
++}
+ #endif
+diff --git a/Platform/OpenCanopy/OpenCanopy.c b/Platform/OpenCanopy/OpenCanopy.c
+index 51f6ee2..1f42ae4 100644
+--- a/Platform/OpenCanopy/OpenCanopy.c
++++ b/Platform/OpenCanopy/OpenCanopy.c
+@@ -749,9 +749,10 @@ InternalCpuDelayTsc (
+ }
+ 
+ 
+-// NitroAurora timer: use the same anti-aliased bitmap font as OpenCanopy,
+-// with a subtle rounded translucent pill; no additional labels are displayed.
++// Sapphire Bloom timer: a thin cyan ring with actual remaining seconds.
++// Use stock bitmap font and integer angular rendering (no floating point).
+ STATIC UINT32 mNitroRemaining = 0;
++STATIC UINT32 mNitroRingSteps = 0;
+ STATIC BOOLEAN mNitroTimerWasVisible = FALSE;
+ STATIC UINT32 mNitroLabelSeconds = MAX_UINT32;
+ STATIC GUI_IMAGE mNitroLabel = { 0 };
+@@ -776,19 +777,38 @@ NitroTimerBounds (
+   OUT UINT32 *X, OUT UINT32 *Y, OUT UINT32 *W, OUT UINT32 *H
+   )
+ {
+-  UINT32 Scale;
++  UINT32 Scale, MinY, MaxY, PreferredY, FooterTop, GapBelow;
+   Scale = DrawContext->Scale;
+   if (Scale == 0 || Scale > 2) {
+     return FALSE;
+   }
+-  *W = 128U * Scale;
+-  *H = 44U * Scale;
++  *W = 64U * Scale;
++  *H = 64U * Scale;
+   if (DrawContext->Screen.Width < *W || DrawContext->Screen.Height < *H * 4) {
+     return FALSE;
+   }
+   *X = (DrawContext->Screen.Width - *W) / 2;
+-  *Y = DrawContext->Screen.Height * 67 / 100;
+-  return *Y <= DrawContext->Screen.Height - *H;
++  // Clear of centered OS icons/labels, and above the actual footer.
++  FooterTop = DrawContext->NitroFooterTop;
++  if (FooterTop == 0) {
++    FooterTop = DrawContext->Screen.Height - 80U * Scale;
++  }
++  MinY = DrawContext->Screen.Height / 2 + 88U * Scale;
++  GapBelow = 12U * Scale;
++  if (DrawContext->NitroHintImage.Buffer != NULL) {
++    GapBelow += DrawContext->NitroHintImage.Height + 8U * Scale;
++  }
++  if (FooterTop < *H + GapBelow) {
++    return FALSE;
++  }
++  MaxY = FooterTop - *H - GapBelow;
++  if (MinY > MaxY) {
++    // Tiny screens retain the stock timeout indicator without overlap.
++    return FALSE;
++  }
++  PreferredY = DrawContext->Screen.Height * 76 / 100 - *H / 2;
++  *Y = MAX (MinY, MIN (PreferredY, MaxY));
++  return TRUE;
+ }
+ 
+ STATIC
+@@ -812,13 +832,17 @@ NitroTimerDraw (
+   IN OUT GUI_DRAWING_CONTEXT *DrawContext
+   )
+ {
+-  UINT32 X, Y, W, H, S, Seconds, Radius, Inner, Row, Col, Dx, Dy;
+-  UINT32 LX, LY, LW, LH, SX, SY, SX2, SY2;
++  UINT32 X, Y, W, H, S, Radius, Inner, Row, Col, Dist;
++  UINT32 LX, LY, LW, LH, SX, SY, SX2, SY2, LabelScale;
++  UINT32 ArcSamples, TrackSamples;
++  INT32 Dx, Dy, Px, Py, SubX, SubY, EndU, EndV;
++  UINTN LabelLength;
+   EFI_GRAPHICS_OUTPUT_BLT_PIXEL A, B, Pixel;
+-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Panel = { 0x30, 0x21, 0x11, 0x9A };
+-  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Border = { 0xA5, 0x78, 0x43, 0xB0 };
++  // Premultiplied BGRA: muted transparent slate track and bright cyan arc.
++  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Track = { 0x59, 0x44, 0x39, 0x85 };
++  EFI_GRAPHICS_OUTPUT_BLT_PIXEL Arc = { 0xF6, 0xC7, 0x22, 0xF6 };
+   CONST EFI_GRAPHICS_OUTPUT_BLT_PIXEL *Source;
+-  CHAR16 Label[] = L"00:00";
++  CHAR16 Label[13];
+ 
+   if (mNitroRemaining == 0) {
+     NitroTimerRelease ();
+@@ -831,54 +855,78 @@ NitroTimerDraw (
+   // Render a clean countdown using OpenCanopy's loaded glyphs (not block digits).
+   if (mNitroLabelSeconds != mNitroRemaining) {
+     NitroTimerRelease ();
+-    Seconds = MIN (5999U, mNitroRemaining);
+-    Label[0] = (CHAR16)(L'0' + (Seconds / 60U) / 10U);
+-    Label[1] = (CHAR16)(L'0' + (Seconds / 60U) % 10U);
+-    Label[3] = (CHAR16)(L'0' + (Seconds % 60U) / 10U);
+-    Label[4] = (CHAR16)(L'0' + Seconds % 10U);
+-    if (!GuiGetLabel (&mNitroLabel, &DrawContext->GuiContext->FontContext, Label, 5, FALSE)) {
++    LabelLength = NitroTimerFormat (mNitroRemaining, Label);
++    if (!GuiGetLabel (&mNitroLabel, &DrawContext->GuiContext->FontContext, Label, LabelLength, FALSE)) {
+       return;
+     }
+     mNitroLabelSeconds = mNitroRemaining;
+   }
+ 
+   S = DrawContext->Scale;
+-  Radius = H / 2;
+-  Inner = Radius - S;
+-  // A rounded, translucent capsule. Colors are premultiplied alpha for the stock blender.
++  // Four subpixel samples in integer coordinates.  Covered samples
++  // contribute premultiplied color, giving smooth circle/arc boundaries.
++  Radius = 2U * H;
++  Inner = Radius - 16U * S;
++  NitroRingEnd (mNitroRingSteps, &EndU, &EndV);
+   for (Row = 0; Row < H; ++Row) {
+-    Dy = Row < Radius ? Radius - Row - 1 : Row - Radius;
++    Dy = (INT32)(4 * Row + 2) - (INT32)(2U * H);
+     for (Col = 0; Col < W; ++Col) {
+-      Dx = Col < Radius ? Radius - Col - 1 : (Col >= W - Radius ? Col - (W - Radius) : 0);
+-      if (Dx * Dx + Dy * Dy < Radius * Radius) {
++      Dx = (INT32)(4 * Col + 2) - (INT32)(2U * W);
++      ArcSamples = 0;
++      TrackSamples = 0;
++      for (SubY = -1; SubY <= 1; SubY += 2) {
++        for (SubX = -1; SubX <= 1; SubX += 2) {
++          Px = Dx + SubX;
++          Py = Dy + SubY;
++          Dist = (UINT32)(Px * Px + Py * Py);
++          if (Dist < Radius * Radius && Dist >= Inner * Inner) {
++            if (NitroRingPixelActive (mNitroRingSteps, -Py, Px, EndU, EndV)) {
++              ++ArcSamples;
++            } else {
++              ++TrackSamples;
++            }
++          }
++        }
++      }
++      if (ArcSamples + TrackSamples > 0) {
++        Pixel.Blue = (UINT8)((Arc.Blue * ArcSamples + Track.Blue * TrackSamples + 2U) / 4U);
++        Pixel.Green = (UINT8)((Arc.Green * ArcSamples + Track.Green * TrackSamples + 2U) / 4U);
++        Pixel.Red = (UINT8)((Arc.Red * ArcSamples + Track.Red * TrackSamples + 2U) / 4U);
++        Pixel.Reserved = (UINT8)((Arc.Reserved * ArcSamples + Track.Reserved * TrackSamples + 2U) / 4U);
+         GuiBlendPixelSolid (
+-          &mScreenBuffer[(Y + Row) * DrawContext->Screen.Width + X + Col],
+-          Dx * Dx + Dy * Dy < Inner * Inner ? &Panel : &Border
++          &mScreenBuffer[(Y + Row) * DrawContext->Screen.Width + X + Col], &Pixel
+           );
+       }
+     }
+   }
+ 
+-  // Double the stock label smoothly with bilinear interpolation.
+-  LW = mNitroLabel.Width * 2U;
+-  LH = mNitroLabel.Height * 2U;
+-  if (LW <= W - 8U * S && LH <= H - 8U * S) {
++  // Double the stock label smoothly with bilinear interpolation if it fits.
++  // For very long timeout values prefer the unscaled text.
++  LabelScale = 2;
++  LW = mNitroLabel.Width * LabelScale;
++  LH = mNitroLabel.Height * LabelScale;
++  if (LW > W - 16U * S || LH > H - 16U * S) {
++    LabelScale = 1;
++    LW = mNitroLabel.Width;
++    LH = mNitroLabel.Height;
++  }
++  if (LW <= W - 16U * S && LH <= H - 16U * S) {
+     LX = X + (W - LW) / 2;
+     LY = Y + (H - LH) / 2;
+     Source = mNitroLabel.Buffer;
+     for (Row = 0; Row < LH; ++Row) {
+-      SY = Row / 2U;
++      SY = Row / LabelScale;
+       SY2 = MIN (SY + 1U, mNitroLabel.Height - 1U);
+       for (Col = 0; Col < LW; ++Col) {
+-        SX = Col / 2U;
++        SX = Col / LabelScale;
+         SX2 = MIN (SX + 1U, mNitroLabel.Width - 1U);
+         A = Source[SY * mNitroLabel.Width + SX];
+         B = Source[SY2 * mNitroLabel.Width + SX];
+-        if ((Col & 1U) != 0) {
++        if (LabelScale == 2 && (Col & 1U) != 0) {
+           A = NitroTimerMix (&A, &Source[SY * mNitroLabel.Width + SX2]);
+           B = NitroTimerMix (&B, &Source[SY2 * mNitroLabel.Width + SX2]);
+         }
+-        Pixel = (Row & 1U) != 0 ? NitroTimerMix (&A, &B) : A;
++        Pixel = (LabelScale == 2 && (Row & 1U) != 0) ? NitroTimerMix (&A, &B) : A;
+         GuiBlendPixelSolid (
+           &mScreenBuffer[(LY + Row) * DrawContext->Screen.Width + LX + Col],
+           &Pixel
+@@ -899,14 +947,28 @@ GuiFlushScreen (
+   UINT64  EndTsc;
+   UINT64  DeltaTsc;
+   UINT32  TimerX, TimerY, TimerW, TimerH;
++  UINT32  HintX, HintY;
++  BOOLEAN HintVisible;
+ 
+   ASSERT (DrawContext != NULL);
+   ASSERT (DrawContext->Screen.OffsetX == 0);
+   ASSERT (DrawContext->Screen.OffsetY == 0);
+   ASSERT (DrawContext->Screen.Draw != NULL);
+-  if ((mNitroRemaining > 0 || mNitroTimerWasVisible)
+-      && NitroTimerBounds (DrawContext, &TimerX, &TimerY, &TimerW, &TimerH)) {
+-    GuiRequestDraw (TimerX, TimerY, TimerW, TimerH);
++  HintVisible = FALSE;
++  HintX = 0;
++  HintY = 0;
++  if (NitroTimerBounds (DrawContext, &TimerX, &TimerY, &TimerW, &TimerH)) {
++    if (mNitroRemaining > 0 || mNitroTimerWasVisible) {
++      GuiRequestDraw (TimerX, TimerY, TimerW, TimerH);
++    }
++    if (DrawContext->NitroHintImage.Buffer != NULL
++        && DrawContext->NitroHintImage.Width <= DrawContext->Screen.Width) {
++      HintX = (DrawContext->Screen.Width - DrawContext->NitroHintImage.Width) / 2;
++      HintY = TimerY + TimerH + 8U * DrawContext->Scale;
++      HintVisible = TRUE;
++      // The static hint remains at this position when keyboard/mouse cancels the ring.
++      GuiRequestDraw (HintX, HintY, DrawContext->NitroHintImage.Width, DrawContext->NitroHintImage.Height);
++    }
+   }
+   for (Index = 0; Index < mNumValidDrawReqs; ++Index) {
+     DrawContext->Screen.Draw (
+@@ -924,6 +986,10 @@ GuiFlushScreen (
+   }
+ 
+   NitroTimerDraw (DrawContext);
++  if (HintVisible) {
++    GuiDrawToBuffer (&DrawContext->NitroHintImage, DrawContext->Screen.Opacity, DrawContext,
++                     HintX, HintY, 0, 0, DrawContext->NitroHintImage.Width, DrawContext->NitroHintImage.Height);
++  }
+   mNitroTimerWasVisible = mNitroRemaining > 0;
+ 
+   EndTsc   = AsmReadTsc ();
+@@ -1219,12 +1285,15 @@ GuiDrawLoop (
+   UINT64            LoopStartTsc;
+   UINT64            LastTsc;
+   UINT64            NewLastTsc;
++  UINT64            NitroElapsedNs;
+ 
+   ASSERT (DrawContext != NULL);
+ 
+   mNumValidDrawReqs      = 0;
+   DrawContext->FrameTime = 0;
+   HoldObject             = NULL;
++  DrawContext->NitroPressedEntry = NULL;
++  DrawContext->NitroSyntheticDown = FALSE;
+   //
+   // Clear previous inputs.
+   //
+@@ -1243,6 +1312,7 @@ GuiDrawLoop (
+   //
+   LastTsc = LoopStartTsc = mStartTsc = AsmReadTsc ();
+   mNitroRemaining = 0;
++  mNitroRingSteps = 0;
+   do {
+     if (mPointerContext != NULL) {
+       //
+@@ -1260,6 +1330,10 @@ GuiDrawLoop (
+       //
+       Result = GuiPointerGetEvent (mPointerContext, &PointerEvent);
+       if (Result) {
++        DrawContext->NitroSyntheticDown = FALSE;
++        if (PointerEvent.Type == GuiPointerPrimaryDown) {
++          DrawContext->NitroPressedEntry = NULL;
++        }
+         if (PointerEvent.Type == GuiPointerPrimaryUp) {
+           //
+           // 'Button down' must have caught and set an interaction object, but
+@@ -1282,6 +1356,7 @@ GuiDrawLoop (
+                           );
+             HoldObject = NULL;
+           }
++          DrawContext->NitroPressedEntry = NULL;
+         } else {
+           //
+           // HoldObject == NULL cannot be tested here as double-click may arrive
+@@ -1326,6 +1401,7 @@ GuiDrawLoop (
+         // If there are no events to process, update the cursor position with
+         // the interaction object for visual effects.
+         //
++        DrawContext->NitroSyntheticDown = TRUE;
+         PointerEvent.Type = GuiPointerPrimaryDown;
+         GuiPointerGetPosition (mPointerContext, &PointerEvent.Pos);
+         GuiGetBaseCoords (
+@@ -1342,6 +1418,7 @@ GuiDrawLoop (
+                       HoldObjBaseY,
+                       &PointerEvent
+                       );
++        DrawContext->NitroSyntheticDown = FALSE;
+       }
+     }
+ 
+@@ -1351,6 +1428,7 @@ GuiDrawLoop (
+       //
+       Result = GuiKeyGetEvent (mKeyContext, &KeyEvent);
+       if (Result) {
++        DrawContext->NitroPressedEntry = NULL;
+         DrawContext->Screen.KeyEvent (
+                               &DrawContext->Screen,
+                               DrawContext,
+@@ -1403,10 +1481,12 @@ GuiDrawLoop (
+     if (DrawContext->GuiContext->PickerContext->PickerVariant != NULL
+         && AsciiStrCmp (DrawContext->GuiContext->PickerContext->PickerVariant, "DeskCJ\\NitroAurora") == 0
+         && !DrawContext->GuiContext->PickerContext->PickerAudioAssist) {
+-      mNitroRemaining = NitroTimerSeconds (DrawContext->TimeOutSeconds,
+-                                          GetTimeInNanoSecond (AsmReadTsc () - LoopStartTsc));
++      NitroElapsedNs = GetTimeInNanoSecond (AsmReadTsc () - LoopStartTsc);
++      mNitroRemaining = NitroTimerSeconds (DrawContext->TimeOutSeconds, NitroElapsedNs);
++      mNitroRingSteps = NitroTimerRingSteps (DrawContext->TimeOutSeconds, NitroElapsedNs);
+     } else {
+       mNitroRemaining = 0;
++      mNitroRingSteps = 0;
+     }
+     GuiFlushScreen (DrawContext);
+ 
+@@ -1517,6 +1597,7 @@ GuiDrawLoop (
+     LastTsc = NewLastTsc;
+   } while (!DrawContext->ExitLoop (DrawContext, DrawContext->GuiContext));
+   mNitroRemaining = 0;
++  mNitroRingSteps = 0;
+   mNitroTimerWasVisible = FALSE;
+   NitroTimerRelease ();
+ }
+diff --git a/Platform/OpenCanopy/OpenCanopy.h b/Platform/OpenCanopy/OpenCanopy.h
+index 8c694e1..1165148 100644
+--- a/Platform/OpenCanopy/OpenCanopy.h
++++ b/Platform/OpenCanopy/OpenCanopy.h
+@@ -174,6 +174,10 @@ struct GUI_DRAWING_CONTEXT_ {
+   UINT8                      CursorOpacity;
+   UINT32                     TimeOutSeconds;
+   UINT64                     FrameTime;
++  CONST VOID                 *NitroPressedEntry;
++  BOOLEAN                    NitroSyntheticDown;
++  UINT32                     NitroFooterTop;
++  GUI_IMAGE                  NitroHintImage;
+ };
+ 
+ EFI_STATUS
+diff --git a/Platform/OpenCanopy/OpenCanopy.inf b/Platform/OpenCanopy/OpenCanopy.inf
+index 9779dc2..15fe6a1 100644
+--- a/Platform/OpenCanopy/OpenCanopy.inf
++++ b/Platform/OpenCanopy/OpenCanopy.inf
+@@ -42,6 +42,7 @@
+   OcBootstrap.c
+   NitroAuroraLastBoot.h
+   NitroAuroraTimer.h
++  NitroAuroraClick.h
+   Output/OutputStGop.c
+   Views/Common.c
+   Views/BootPicker.c
+diff --git a/Platform/OpenCanopy/Views/BootPicker.c b/Platform/OpenCanopy/Views/BootPicker.c
+index 0804cd5..d9283de 100644
+--- a/Platform/OpenCanopy/Views/BootPicker.c
++++ b/Platform/OpenCanopy/Views/BootPicker.c
+@@ -29,6 +29,7 @@
+ 
+ #include "Common.h"
+ #include "../Blending.h"
++#include "../NitroAuroraClick.h"
+ 
+ #define BOOT_LABEL_WRAPAROUND_PADDING   30U
+ #define BOOT_LABEL_SCROLLING_HOLD_TIME  180U
+@@ -758,6 +759,8 @@ InternalBootPickerEntryPtrEvent (
+ {
+   GUI_VOLUME_ENTRY  *Entry;
+   BOOLEAN           IsHit;
++  BOOLEAN           SingleClick;
++  BOOLEAN           SingleClickBoot;
+   UINT32            OffsetX;
+   UINT32            OffsetY;
+ 
+@@ -777,6 +780,15 @@ InternalBootPickerEntryPtrEvent (
+             OffsetX,
+             OffsetY
+             );
++  SingleClick = NitroSingleClickEnabled (Context->PickerContext, Entry->Context);
++  SingleClickBoot = NitroClickTransition (
++                      SingleClick,
++                      IsHit,
++                      DrawContext->NitroSyntheticDown,
++                      Event->Type,
++                      Entry->Context,
++                      &DrawContext->NitroPressedEntry
++                      );
+   if (!IsHit) {
+     return This;
+   }
+@@ -792,7 +804,14 @@ InternalBootPickerEntryPtrEvent (
+         Entry->Index
+         );
+     }
+-  } else if (Event->Type == GuiPointerPrimaryDoubleClick) {
++  } else if (SingleClickBoot) {
++    if (mBootPicker.SelectedIndex == Entry->Index
++        && Context->BootEntry == Entry->Context
++        && !Context->Refresh && !Context->ReadyToBoot) {
++      Entry->Context->SetDefault = FALSE;
++      Context->ReadyToBoot = TRUE;
++    }
++  } else if (!SingleClick && Event->Type == GuiPointerPrimaryDoubleClick) {
+     //
+     // This must be ensured because the UI directs Move/Up events to the object
+     // Down had been sent to.
+@@ -2010,7 +2029,11 @@ BootPickerViewInitialize (
+ 
+   mBootPicker.Hdr.Obj.NumChildren = NumBootEntries;
+ 
+-  if (GuiContext->PickerContext->TitleSuffix == NULL) {
++  // Keep the Sapphire Bloom screen free of version/branding overlays;
++  // diagnostic logging and other picker variants are unchanged.
++  if (GuiContext->PickerContext->TitleSuffix == NULL
++      || (GuiContext->PickerContext->PickerVariant != NULL
++          && AsciiStrCmp (GuiContext->PickerContext->PickerVariant, "DeskCJ\\NitroAurora") == 0)) {
+     mVersionLabelImage.Buffer = NULL;
+ 
+     mBootPickerVersionLabel.Obj.Width   = 0;
+@@ -2052,6 +2075,7 @@ BootPickerViewInitialize (
+   //
+ 
+   InitializeListHead (&mBootPickerLabelAnimation.Link);
++  NitroFooterInitialize (DrawContext, GuiContext);
+ 
+   if (GuiContext->UseMenuEaseIn) {
+     InitBpAnimIntro (DrawContext);
+@@ -2152,6 +2176,7 @@ BootPickerViewDeinitialize (
+   }
+ 
+   mBootPicker.Hdr.Obj.NumChildren = 0;
++  NitroFooterDeinitialize (DrawContext);
+ 
+   GuiViewDeinitialize (DrawContext, GuiContext);
+ }
+diff --git a/Platform/OpenCanopy/Views/Common.c b/Platform/OpenCanopy/Views/Common.c
+index cc41e40..252cfbb 100644
+--- a/Platform/OpenCanopy/Views/Common.c
++++ b/Platform/OpenCanopy/Views/Common.c
+@@ -8,6 +8,8 @@
+ #include "../GuiApp.h"
+ 
+ #include <Library/BaseLib.h>
++#include <Library/BaseMemoryLib.h>
++#include <Library/MemoryAllocationLib.h>
+ #include <Library/UefiRuntimeServicesTableLib.h>
+ #include <Library/ResetSystemLib.h>
+ 
+@@ -33,6 +35,47 @@ STATIC UINT8  mCommonFocusState = 0;
+ STATIC GUI_OBJ  **mCommonFocusList  = NULL;
+ STATIC UINT8    mNumCommonFocusList = 0;
+ 
++// NitroAurora v4 keeps the normal button callbacks and graphics on other
++// themes/views. Composed labels belong to this scene only.
++STATIC BOOLEAN mNitroFooterActive = FALSE;
++STATIC GUI_IMAGE mNitroButtonImages[2][ICON_TYPE_COUNT];
++
++STATIC
++INT32
++NitroButtonIndex (
++  IN CONST GUI_OBJ *This
++  )
++{
++  if (!mNitroFooterActive) {
++    return -1;
++  }
++  if (This == &mCommonShutDown.Hdr.Obj) {
++    return 0;
++  }
++  if (This == &mCommonRestart.Hdr.Obj) {
++    return 1;
++  }
++  return -1;
++}
++
++STATIC
++CONST GUI_IMAGE *
++NitroButtonImage (
++  IN CONST GUI_OBJ *This,
++  IN CONST BOOT_PICKER_GUI_CONTEXT *Context,
++  IN CONST GUI_OBJ_CLICKABLE *Clickable,
++  IN UINT8 State
++  )
++{
++  INT32 Index;
++  Index = NitroButtonIndex (This);
++  if (Index >= 0) {
++    return &mNitroButtonImages[Index][State];
++  }
++  return &Context->Icons[Clickable->ImageId][State];
++}
++
++
+ VOID
+ GuiDrawChildImage (
+   IN     CONST GUI_IMAGE      *Image,
+@@ -285,7 +328,7 @@ InternalCommonSimpleButtonDraw (
+   ASSERT (This->NumChildren == 0);
+ 
+   Clickable   = BASE_CR (This, GUI_OBJ_CLICKABLE, Hdr.Obj);
+-  ButtonImage = &Context->Icons[Clickable->ImageId][Clickable->ImageState];
++  ButtonImage = NitroButtonImage (This, Context, Clickable, Clickable->ImageState);
+   ASSERT (ButtonImage != NULL);
+ 
+   ASSERT (ButtonImage->Width == This->Width);
+@@ -334,20 +377,29 @@ InternalCommonSimpleButtonPtrEvent (
+   // Ignore double-clicks.
+   //
+   if (Event->Type == GuiPointerPrimaryDoubleClick) {
+-    return 1;
++    return NitroButtonIndex (This) >= 0 ? CommonPtrHit : 1;
+   }
+ 
+   Clickable   = BASE_CR (This, GUI_OBJ_CLICKABLE, Hdr.Obj);
+   ImageState  = ICON_TYPE_BASE;
+-  ButtonImage = &Context->Icons[Clickable->ImageId][ImageState];
++  ButtonImage = NitroButtonImage (This, Context, Clickable, ImageState);
+ 
+   Return = CommonPtrNotHit;
+ 
+-  IsHit = GuiClickableIsHit (
+-            ButtonImage,
+-            Event->Pos.Pos.X - BaseX,
+-            Event->Pos.Pos.Y - BaseY
+-            );
++  if (NitroButtonIndex (This) >= 0) {
++    // The full icon+text button rectangle is interactive. The existing
++    // down/hold/up routing still owns activation (including drag-out).
++    IsHit = Event->Pos.Pos.X >= BaseX
++         && Event->Pos.Pos.X - BaseX < This->Width
++         && Event->Pos.Pos.Y >= BaseY
++         && Event->Pos.Pos.Y - BaseY < This->Height;
++  } else {
++    IsHit = GuiClickableIsHit (
++              ButtonImage,
++              Event->Pos.Pos.X - BaseX,
++              Event->Pos.Pos.Y - BaseY
++              );
++  }
+   if (IsHit) {
+     if (Event->Type == GuiPointerPrimaryUp) {
+       Return = CommonPtrAction;
+@@ -573,6 +625,12 @@ InternalCommonActionButtonFocus (
+ 
+     mCommonFocus.Obj.OffsetX = This->OffsetX + ((INT32)This->Width - (INT32)mCommonFocus.Obj.Width) / 2;
+     mCommonFocus.Obj.OffsetY = This->OffsetY + ((INT32)This->Height - (INT32)mCommonFocus.Obj.Height) / 2;
++    if (NitroButtonIndex (This) >= 0) {
++      // Keep the stock Tab focus halo around the icon, not the text.
++      CONST GUI_OBJ_CLICKABLE *Clickable = BASE_CR (This, GUI_OBJ_CLICKABLE, Hdr.Obj);
++      UINT32 IconWidth = DrawContext->GuiContext->Icons[Clickable->ImageId][ICON_TYPE_BASE].Width;
++      mCommonFocus.Obj.OffsetX = This->OffsetX + ((INT32)IconWidth - (INT32)mCommonFocus.Obj.Width) / 2;
++    }
+ 
+     DrawContext->GuiContext->AudioPlaybackTimeout = 0;
+ 
+@@ -653,6 +711,162 @@ GLOBAL_REMOVE_IF_UNREFERENCED GUI_OBJ_CHILD  mCommonActionButtonsContainer = {
+   NULL
+ };
+ 
++VOID
++NitroFooterDeinitialize (
++  IN OUT GUI_DRAWING_CONTEXT *DrawContext
++  )
++{
++  UINT32 Index;
++  UINT32 State;
++  mNitroFooterActive = FALSE;
++  DrawContext->NitroFooterTop = 0;
++  for (Index = 0; Index < 2; ++Index) {
++    for (State = 0; State < ICON_TYPE_COUNT; ++State) {
++      if (mNitroButtonImages[Index][State].Buffer != NULL) {
++        FreePool (mNitroButtonImages[Index][State].Buffer);
++        ZeroMem (&mNitroButtonImages[Index][State], sizeof (GUI_IMAGE));
++      }
++    }
++  }
++  if (DrawContext->NitroHintImage.Buffer != NULL) {
++    FreePool (DrawContext->NitroHintImage.Buffer);
++    ZeroMem (&DrawContext->NitroHintImage, sizeof (GUI_IMAGE));
++  }
++}
++
++STATIC
++BOOLEAN
++NitroMakeFooterLabel (
++  IN CONST BOOT_PICKER_GUI_CONTEXT *Context,
++  IN CONST CHAR16 *Text,
++  OUT GUI_IMAGE *Result
++  )
++{
++  if (!GuiGetLabel (Result, &Context->FontContext, Text, StrLen (Text), FALSE)) {
++    return FALSE;
++  }
++  // Retain the native-size font; bound even an incompatible supplied font.
++  if (Result->Width == 0 || Result->Width > 640 || Result->Height == 0 || Result->Height > 64) {
++    if (Result->Buffer != NULL) {
++      FreePool (Result->Buffer);
++    }
++    ZeroMem (Result, sizeof (*Result));
++    return FALSE;
++  }
++  return TRUE;
++}
++
++STATIC
++BOOLEAN
++NitroComposeButton (
++  IN CONST GUI_IMAGE *Icon,
++  IN CONST GUI_IMAGE *Label,
++  IN UINT32 Gap,
++  OUT GUI_IMAGE *Result
++  )
++{
++  UINT32 Row, Y, X;
++  if (Icon->Buffer == NULL || Icon->Width == 0 || Icon->Height == 0
++      || Icon->Width > 288 || Icon->Height > 288) {
++    return FALSE;
++  }
++  Result->Width = Icon->Width + Gap + Label->Width;
++  Result->Height = MAX (Icon->Height, Label->Height);
++  Result->Buffer = AllocateZeroPool ((UINTN)Result->Width * Result->Height * sizeof (*Result->Buffer));
++  if (Result->Buffer == NULL) {
++    return FALSE;
++  }
++  Y = (Result->Height - Icon->Height) / 2;
++  for (Row = 0; Row < Icon->Height; ++Row) {
++    CopyMem (Result->Buffer + (Y + Row) * Result->Width,
++             Icon->Buffer + Row * Icon->Width,
++             Icon->Width * sizeof (*Icon->Buffer));
++  }
++  X = Icon->Width + Gap;
++  Y = (Result->Height - Label->Height) / 2;
++  for (Row = 0; Row < Label->Height; ++Row) {
++    CopyMem (Result->Buffer + (Y + Row) * Result->Width + X,
++             Label->Buffer + Row * Label->Width,
++             Label->Width * sizeof (*Label->Buffer));
++  }
++  return TRUE;
++}
++
++VOID
++NitroFooterInitialize (
++  IN OUT GUI_DRAWING_CONTEXT *DrawContext,
++  IN     BOOT_PICKER_GUI_CONTEXT *Context
++  )
++{
++  GUI_IMAGE Labels[2] = {{0}};
++  CONST UINT8 IconIds[2] = { ICON_SHUT_DOWN, ICON_RESTART };
++  CONST CHAR16 *Texts[2] = { L"Shutdown", L"Restart" };
++  GUI_OBJ_CLICKABLE *Buttons[2] = { &mCommonShutDown, &mCommonRestart };
++  UINT32 Index, State, Scale, Width, Height, Margin, LeftWidth, RightWidth, FooterHeight;
++  BOOLEAN Ready;
++
++  // Do not impact password views, alternate themes, accessibility, the
++  // minimal picker or reverse-layout configurations.
++  Scale = DrawContext->Scale;
++  Width = DrawContext->Screen.Width;
++  Height = DrawContext->Screen.Height;
++  if (Context->PickerContext->PickerVariant == NULL
++      || AsciiStrCmp (Context->PickerContext->PickerVariant, "DeskCJ\\NitroAurora") != 0
++      || Context->PickerContext->PickerAudioAssist
++      || (Context->PickerContext->PickerAttributes & (OC_ATTR_USE_MINIMAL_UI | OC_ATTR_USE_REVERSED_UI)) != 0
++      || Scale == 0 || Scale > 2 || Width < 640U * Scale || Height < 400U * Scale) {
++    return;
++  }
++
++  Ready = NitroMakeFooterLabel (Context, L"Click to boot | Press Enter to boot", &DrawContext->NitroHintImage);
++  for (Index = 0; Index < 2 && Ready; ++Index) {
++    Ready = NitroMakeFooterLabel (Context, Texts[Index], &Labels[Index]);
++    for (State = 0; State < ICON_TYPE_COUNT && Ready; ++State) {
++      Ready = NitroComposeButton (&Context->Icons[IconIds[Index]][State], &Labels[Index],
++                                  8U * Scale, &mNitroButtonImages[Index][State]);
++      if (Ready && State != ICON_TYPE_BASE) {
++        Ready = mNitroButtonImages[Index][State].Width == mNitroButtonImages[Index][ICON_TYPE_BASE].Width
++             && mNitroButtonImages[Index][State].Height == mNitroButtonImages[Index][ICON_TYPE_BASE].Height;
++      }
++    }
++  }
++  for (Index = 0; Index < 2; ++Index) {
++    if (Labels[Index].Buffer != NULL) {
++      FreePool (Labels[Index].Buffer);
++    }
++  }
++  if (!Ready) {
++    NitroFooterDeinitialize (DrawContext);
++    return;
++  }
++
++  LeftWidth = mNitroButtonImages[0][ICON_TYPE_BASE].Width;
++  RightWidth = mNitroButtonImages[1][ICON_TYPE_BASE].Width;
++  FooterHeight = MAX (mNitroButtonImages[0][ICON_TYPE_BASE].Height,
++                      mNitroButtonImages[1][ICON_TYPE_BASE].Height);
++  FooterHeight = MAX (FooterHeight, mCommonFocus.Obj.Height);
++  Margin = MAX (24U * Scale, mCommonFocus.Obj.Width / 2);
++  // Footer power hit areas never intersect; the hint is above the footer.
++  if (Width < DrawContext->NitroHintImage.Width || Height < FooterHeight + Margin
++      || 2U * Margin + LeftWidth + RightWidth + 16U * Scale > Width) {
++    NitroFooterDeinitialize (DrawContext);
++    return;
++  }
++
++  mCommonActionButtonsContainer.Obj.Width = Width;
++  mCommonActionButtonsContainer.Obj.Height = FooterHeight;
++  mCommonActionButtonsContainer.Obj.OffsetX = 0;
++  mCommonActionButtonsContainer.Obj.OffsetY = Height - FooterHeight - Margin;
++  DrawContext->NitroFooterTop = (UINT32)mCommonActionButtonsContainer.Obj.OffsetY;
++  for (Index = 0; Index < 2; ++Index) {
++    Buttons[Index]->Hdr.Obj.Width = mNitroButtonImages[Index][ICON_TYPE_BASE].Width;
++    Buttons[Index]->Hdr.Obj.Height = mNitroButtonImages[Index][ICON_TYPE_BASE].Height;
++    Buttons[Index]->Hdr.Obj.OffsetX = Index == 0 ? Margin : Width - Margin - Buttons[Index]->Hdr.Obj.Width;
++    Buttons[Index]->Hdr.Obj.OffsetY = (FooterHeight - Buttons[Index]->Hdr.Obj.Height) / 2;
++  }
++  mNitroFooterActive = TRUE;
++}
++
+ VOID
+ CommonViewInitialize (
+   IN OUT GUI_DRAWING_CONTEXT      *DrawContext,
+@@ -675,6 +889,7 @@ CommonViewInitialize (
+   mNumCommonFocusList = ViewContext->NumFocusList;
+ 
+   GuiViewInitialize (DrawContext, GuiContext, ViewContext);
++  NitroFooterDeinitialize (DrawContext);
+ 
+   mBackgroundImageOffsetX = DivS64x64Remainder (
+                               (INT64)DrawContext->Screen.Width - GuiContext->Background.Width,
+diff --git a/Platform/OpenCanopy/Views/Common.h b/Platform/OpenCanopy/Views/Common.h
+index 183cdba..9a11033 100644
+--- a/Platform/OpenCanopy/Views/Common.h
++++ b/Platform/OpenCanopy/Views/Common.h
+@@ -38,6 +38,17 @@ InternalFocusKeyHandler (
+   IN     CONST GUI_KEY_EVENT      *KeyEvent
+   );
+ 
++VOID
++NitroFooterInitialize (
++  IN OUT GUI_DRAWING_CONTEXT *DrawContext,
++  IN     BOOT_PICKER_GUI_CONTEXT *Context
++  );
++
++VOID
++NitroFooterDeinitialize (
++  IN OUT GUI_DRAWING_CONTEXT *DrawContext
++  );
++
+ VOID
+ CommonViewInitialize (
+   IN OUT GUI_DRAWING_CONTEXT      *DrawContext,

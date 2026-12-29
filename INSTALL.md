@@ -1,4 +1,4 @@
-# Installation guide — Acer Nitro 5 / macOS Sequoia / NitroAurora v3
+# Installation guide — Acer Nitro 5 / macOS Sequoia / NitroAurora v4
 
 [Русская пошаговая инструкция](docs/INSTALL-RU.md) · [Project README](README.md)
 
@@ -114,7 +114,9 @@ On this Acer, the original automatically created OpenCore firmware entry caused 
 
 Initially keep Windows Boot Manager first and verify the launcher with F12. Confirm both operating systems load, then optionally prioritize the separate OpenCore Launcher. Maintain working Windows and recovery USB entries as fallback.
 
-## 7. Install our NitroAurora v3 picker
+## 7. Install our NitroAurora v4 picker
+
+**Latest version:** [NitroAurora v4 Sapphire Bloom](docs/NITROAURORA-V4.md) and [eight-file ZIP](nitroaurora/v4/NitroAurora-v4-SapphireBloom.zip). Follow the new v4 instructions with a backup and separate test USB. The historical v3 procedure is retained below.
 
 Only after a baseline working OpenCore 1.0.8 setup exists:
 

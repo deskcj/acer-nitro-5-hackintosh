@@ -8,21 +8,21 @@
 
 **Configuration snapshots, hardware notes and reproducible recovery references.**
 
-<img src="assets/nitroaurora-v3-on-acer.jpg" alt="NitroAurora v3 on an actual Acer Nitro 5: Windows and macOS selection, countdown and power controls" width="620" />
+<img src="assets/nitroaurora-v4-on-acer-generated.jpg" alt="Generated Acer Nitro 5 illustration showing the NitroAurora v4 Sapphire Bloom boot menu" width="820" />
 
-*NitroAurora v3 on the actual Acer Nitro 5. Both operating systems and last-OS selection verified.*
+*AI-generated laptop illustration based on the Acer Nitro 5 and the actual v4 emulator screenshot. Hardware deployment is verified; physical boot retest is pending.*
 
-[Installation guide](INSTALL.md) | [Инструкция на русском](docs/INSTALL-RU.md) | [Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [NitroAurora v3](docs/NITROAURORA-V3.md) | [Credits](#credits--licensing)
+[Installation guide](INSTALL.md) | [Инструкция на русском](docs/INSTALL-RU.md) | [Compatibility](#hardware-and-compatibility-status) | [Configuration files](#configuration-files) | [Downloads](#original-downloads) | [Recovery notes](docs/RECOVERY.md) | [NitroAurora v4](docs/NITROAURORA-V4.md) | [Download v4](nitroaurora/v4/NitroAurora-v4-SapphireBloom.zip) | [Credits](#credits--licensing)
 
 </div>
 
-> **Important:** This independent community reference is not an Apple-supported installation. Apple's macOS licence restricts installation and use to Apple-branded computers. Read the applicable licence before using any software. This project does not distribute macOS, Apple recovery images, Windows boot files, proprietary firmware, third-party executables or personal machine identifiers. It does not provide any warranty or promise of compatibility.
+> **Important:** This independent community reference is not an Apple-supported installation. Apple's macOS licence restricts installation and use to Apple-branded computers. Read the applicable licence before using any software. This project does not distribute macOS, Apple recovery images, Windows boot files, proprietary firmware, unmodified third-party executables or personal machine identifiers. It does not provide any warranty or promise of compatibility.
 
 ## Installation
 
 **Start here:** [Step-by-step installation (English)](INSTALL.md) | [Пошаговая инструкция (русский)](docs/INSTALL-RU.md)
 
-Covers preparing the USB and EFI, safely allocating macOS space beside Windows, online/offline installation, the first boot and installing our NitroAurora v3 picker. Read the backup and hardware-specific warnings before starting.
+Covers preparing the USB and EFI, safely allocating macOS space beside Windows, online/offline installation, the first boot and installing our NitroAurora v4 picker. Read the backup and hardware-specific warnings before starting.
 
 ## Hardware and compatibility status
 
@@ -50,7 +50,8 @@ Covers preparing the USB and EFI, safely allocating macOS space beside Windows, 
 | Audio / microphone | ⏳ | AppleALC configuration present; repeat audio tests |
 | USB / keyboard / touchpad / webcam | ⏳ | Hardware-specific tests pending; not guaranteed |
 | Sleep / wake / battery | ⏳ | Retest required |
-| NitroAurora v3 boot picker | ✅ | Minimal custom OpenCanopy UI, live 15-second timer, automatic last OS and normal restart verified |
+| NitroAurora v3 boot picker | ✅ | Previous hardware-tested baseline; live 15-second timer and last OS verified |
+| NitroAurora v4 Sapphire Bloom | ⏳ | Full X64 RELEASE and VM tests passed; deployed to Acer with verified hashes on 29 December 2026; physical reboot retest pending |
 | Acer firmware setup (F2) | ✅ | Opened after removal of problematic auto-created OpenCore entry; also opened with the alternative launcher registered |
 | Last OS / automatic selection | ✅ | Observed last macOS and Windows selection, and timeout boot on Acer |
 | Menu restart/shutdown controls | ⏳ | Both verified in QEMU/OVMF; physical control regression pending |
@@ -58,21 +59,22 @@ Covers preparing the USB and EFI, safely allocating macOS space beside Windows, 
 
 *Last recorded hardware tests: 26 December 2026. Working means observed on this laptop, not guaranteed compatibility with every hardware revision or later driver build. Retest results will be published here.*
 
-## NitroAurora v3 — custom boot picker
+## NitroAurora v4 — Sapphire Bloom
 
-A custom OpenCanopy modification built on OpenCore 1.0.8: minimal interface with OS tiles, countdown capsule, restart/shutdown controls, cancellation on keyboard navigation, and private UEFI last-OS state. The existing OpenCore bootloader remains responsible for booting operating systems.
+A redesigned OpenCanopy picker for OpenCore 1.0.8 with a sapphire-blue glass theme, single-click boot on normal Windows and macOS entries, a live circular countdown, labeled Restart and Shutdown controls, and remembered last OS.
 
-- [Source patch, build notes and tests](nitroaurora/v3/)
-- [Updated theme artwork](themes/NitroAurora-v3/)
-- [Hardware verification, installation and rollback](docs/NITROAURORA-V3.md)
-- [Legacy Dark v2 and Acer F2 recovery notes](docs/BOOT-PICKER.md)
+- **[Download the v4 overlay ZIP](nitroaurora/v4/NitroAurora-v4-SapphireBloom.zip)** — the exact eight verified EFI files from the installed build, plus source, license, SHA-256 checksums and test logs.
+- [Installation, validation and rollback](docs/NITROAURORA-V4.md)
+- [Source patches, build and tests](nitroaurora/v4/)
+- [Previous v3 documentation](docs/NITROAURORA-V3.md) · [Legacy recovery notes](docs/BOOT-PICKER.md)
 
-<img src="assets/nitroaurora-v3-qemu.png" alt="NitroAurora v3 QEMU/OVMF test screenshot" width="760" />
+<img src="assets/nitroaurora-v4-qemu.png" alt="Actual QEMU/OVMF v4 boot picker screenshot at 1920 × 1080" width="820" />
 
-*Actual isolated QEMU test screenshot. The synthetic macOS test volume is labeled QEMU VVFAT in the emulator; the Acer shows macOS.*
+*Actual isolated QEMU/OVMF screenshot, not a photograph of the installed laptop. Test entries launched synthetic UEFI stubs, not real operating systems.*
 
-The repository supplies source changes and artwork, not a standalone bootloader or complete bootable EFI. Credit to Acidanthera and upstream contributors; the applicable BSD licence is preserved alongside our patch.
+**Status:** X64 release build and host tests passed; QEMU verified both single-click paths, Enter, last-OS selection, the circular countdown, and power buttons. On 29 December the new eight-file overlay was installed on the Acer. All file hashes, untouched boot configuration, firmware entries and FAT32 checks passed; a physical reboot test of v4 is still pending.
 
+The archive is **not a complete bootable EFI**. It includes our modified BSD-licensed OpenCanopy build only, not third-party hardware drivers, Windows boot files or macOS installers. Preserve the original EFI and a recovery route.
 
 ## Configuration files
 
