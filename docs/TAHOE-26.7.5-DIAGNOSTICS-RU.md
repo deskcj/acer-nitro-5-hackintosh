@@ -58,3 +58,11 @@
 - Xcode 26.5 (17F42) установлен отдельно рядом с Xcode 26.3. Повторные codesign и Gatekeeper приняты. Реально скомпилирована, слинкована и запущена простая программа macOS x86_64; проверка iPhoneOS SDK 26.5 скомпилировала минимальный открытый C-пример в объект Mach-O ARM64. Clang, ld, MIG, IIG найдены в новом toolchain. Глобальный Xcode остаётся 26.3.
 - Оригинальный CLT Universal 26.5 проверен на Tahoe: pkgutil signed Apple Software, Gatekeeper accepted; установка завершена пользователем, пакет com.apple.pkg.CLTools_Executables версии 26.5.0.0.1777544298 подтверждён. Проверены Apple Clang 21.0.0 и macOS SDK 26.5; глобальный выбор Xcode 26.3 (17C529) остался прежним.
 - KDK 25F71 не устанавливался в ядро 25G450; используется как отдельная зависимость целевого открытого исследования XNU. Отдельный журнал исследования сохранён в репозитории проекта.
+
+
+## Проверка подписи драйверов
+
+- В сохранённой конфигурации Sequoia проверены ForbiddenItlwm 0.8.0, USBToolBox 1.1.1 и UTBMap 1.1: codesign сообщает `code object is not signed at all` для каждого. Историческая работоспособность не подтверждает штатную подпись.
+- Новые архивы ForbiddenItlwm 0.8.0-alpha.2 и USBToolBox 1.2.0 также не содержат подписанных kext. Подпись коммита GitHub не равна подписи бинарного драйвера Apple.
+- Apple предусматривает Developer ID Application с capability для kext и нотариальное заверение новых/обновлённых расширений ядра. Обычный сертификат разработки недостаточен. Совместимые подписанные сборки для данной конфигурации пока не найдены; установка не выполнялась.
+- [Apple: требования к подписи и нотариальному заверению](https://developer.apple.com/documentation/security/resolving-common-notarization-issues), [Apple: Developer ID certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates).
