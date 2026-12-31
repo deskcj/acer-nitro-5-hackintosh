@@ -35,3 +35,11 @@
 - [IntelBluetoothFirmware 2.4.0](https://github.com/OpenIntelWireless/IntelBluetoothFirmware/releases/tag/v2.4.0)
 - [BrcmPatchRAM 2.7.2](https://github.com/acidanthera/BrcmPatchRAM/releases/tag/2.7.2)
 - [Apple: подпись и notarization](https://developer.apple.com/documentation/security/resolving-common-notarization-issues)
+
+
+## Уточнение AX201 — 31 декабря
+
+- [Отчёт #45](https://github.com/retropineaple/ForbiddenItlwm/issues/45): 24 декабря пользователь AX201 на Tahoe 26.7.5 сообщил об успешных соединениях и передаче файлов на нескольких загрузках; в исходном отчёте указан PCI 8086:7A70 (другая платформа). Номер build в декабрьском сообщении не приведён отдельно. Это обнадёживающий тест, но не доказательство на Acer 8086:06F0.
+- [Отчёт #16](https://github.com/retropineaple/ForbiddenItlwm/issues/16): близкий Comet Lake-H с 8086:06F0 успешно работал на Sequoia после исправления старта firmware; [отчёт #83](https://github.com/retropineaple/ForbiddenItlwm/issues/83) подтверждает соединение Comet Lake AX201 с сетью Tahoe 26.7.3. Для пары 8086:06F0 + 25G450 пока нет подтверждённого теста на реальном оборудовании.
+- Форк [Laobamac/itlwm](https://github.com/laobamac/itlwm) заявляет Tahoe, но репозиторий архивирован; опубликованный CI не подтверждает Apple-подпись бинарного релиза. Подтверждённого штатного решения не найдено.
+- [Apple DTS, июль 2026](https://developer.apple.com/forums/thread/837391): обычный Developer ID недостаточен для нотариального заверения kext; специальная возможность выдавалась организациям, не индивидуальным разработчикам. Покупка индивидуального членства не устраняет проблему. [NetworkingDriverKit](https://developer.apple.com/documentation/NetworkingDriverKit) поддерживает Ethernet, а не штатную интеграцию WLAN AX201. Поэтому кандидат ForbiddenItlwm оставлен для проверки по подтверждённому пути, не установлен.
