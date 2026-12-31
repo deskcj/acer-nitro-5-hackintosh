@@ -66,3 +66,10 @@
 - Новые архивы ForbiddenItlwm 0.8.0-alpha.2 и USBToolBox 1.2.0 также не содержат подписанных kext. Подпись коммита GitHub не равна подписи бинарного драйвера Apple.
 - Apple предусматривает Developer ID Application с capability для kext и нотариальное заверение новых/обновлённых расширений ядра. Обычный сертификат разработки недостаточен. Совместимые подписанные сборки для данной конфигурации пока не найдены; установка не выполнялась.
 - [Apple: требования к подписи и нотариальному заверению](https://developer.apple.com/documentation/security/resolving-common-notarization-issues), [Apple: Developer ID certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates).
+
+
+## Дополнительная проверка аппаратных альтернатив
+
+- Штатный контроллер AppleIntelCNLUSBXHCI привязан к PCI 8086:06ED, ACPI содержит описания портов PRT0–PRT5. Однако устройства и интерфейсы USB отсутствуют. Штатные HID-драйверы не могут подключиться к необнаруженному устройству; USBDriverKit не устраняет сбой перечисления портов. Подтверждённого штатного способа восстановления для этой модели пока нет.
+- PCI HDMI-аудиоконтроллер NVIDIA 10DE:2291 зарегистрирован. На момент проверки внешний дисплей не обнаружен, звуковых входов и выходов нет. Подключение дисплея с динамиками и проверка выхода в настройках звука остаются безопасной физической проверкой.
+- Проверены альтернативные USB Wi-Fi адаптеры: [TP-Link Archer T3U Plus](https://www.tp-link.com/us/support/download/archer-t3u-plus/v1.60/), [ASUS USB-AX56](https://www.asus.com/networking-iot-servers/wireless-adapters/all-series/usb-ax56/techspec/), [ALFA AWUS036ACM](https://www.alfa.com.tw/products/awus036acm). Производители не заявляют поддержку Tahoe. Подтверждённый подписанный драйвер AX201 пока не найден. Временное подключение через Wi-Fi-to-Ethernet мост возможно без нового драйвера macOS, если такое устройство уже есть.
